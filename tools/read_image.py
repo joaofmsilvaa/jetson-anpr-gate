@@ -9,6 +9,7 @@ import argparse
 import json
 import os
 import sys
+import time
 
 import cv2
 
@@ -53,6 +54,8 @@ def main():
     ap.add_argument("--camera", type=int, metavar="N", default=None,
                     help="instead of files, grab one 1280x720 MJPEG frame from /dev/videoN")
     ap.add_argument("--save-frame", metavar="PATH", help="with --camera: also save the frame")
+    ap.add_argument("--delay", type=int, default=0, metavar="S",
+                    help="with --camera: count down S seconds before grabbing the frame")
     ap.add_argument("--backend", default="auto", choices=["auto", "tensorrt", "cpu"])
     ap.add_argument("--models", default=os.path.join(ROOT, "models", "prepared"))
     ap.add_argument("--engines", default=os.path.join(ROOT, "models", "engines"))
@@ -78,6 +81,9 @@ def main():
 
     for path in sources:
         if args.camera is not None:
+            for s in range(args.delay, 0, -1):
+                print("capturing in %d..." % s, flush=True)
+                time.sleep(1)
             img = grab_frame(args.camera)
             if img is not None and args.save_frame:
                 cv2.imwrite(args.save_frame, img)
