@@ -66,3 +66,15 @@ Decisões:
   defeito (custo de descodificação MJPEG a medir na etapa 3).
 - Erro conhecido: F→E com confiança alta em matrículas muito próximas; a votação protege; candidato ao
   retreino.
+
+Sessão `sessao1_1080` (1920×1080, controlos automáticos, detetor 512, margem 8%):
+
+| Bloco | Situação | Largura | Resultado |
+|---|---|---|---|
+| MES424 LT | carro inteiro, distância | 143–158 px | 45/45, conf 1,00 |
+| GGR144 LT | traseira, parado, inclinado | 257–413 px | 45/45, conf 1,00 |
+| sem matrícula | fotos sem matrícula | — | 42/44 sem deteção; 2 frames com uma matrícula real meio tapada por dedos ao trocar de foto (`15C` 0,34; `H597` 0,74) |
+
+Leituras parciais de matrículas tapadas existem e podem passar o limiar de confiança; são isoladas
+(1–2 frames), por isso a votação (K=3, 60%) não decide, e um texto parcial só abriria se existisse
+exatamente assim na base de dados.
