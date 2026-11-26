@@ -1,0 +1,5 @@
+models/download/
+__pycache__/
+*.pyc
+*.engine
+.venv/
