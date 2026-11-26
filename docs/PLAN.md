@@ -6,7 +6,7 @@ Estado atualizado a cada etapa.
 | # | Etapa | Estado |
 |---|---|---|
 | 1 | Ambiente verificado, modelos descarregados, JetPack 4.6.6 | feito |
-| 2 | Inferência: TensorRT + CPU, `tools/read_image.py` | feito; falta o ponto de controlo com uma foto real |
+| 2 | Inferência: TensorRT + CPU, `tools/read_image.py` | feito; ponto de controlo OK (KOO990 LT, conf 1,00, foto de telemóvel) |
 | 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | — |
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | — |
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | — |
