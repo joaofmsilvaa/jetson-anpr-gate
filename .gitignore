@@ -4,3 +4,4 @@ __pycache__/
 *.engine
 .venv/
 models/engines/
+samples/
