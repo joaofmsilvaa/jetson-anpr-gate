@@ -144,6 +144,8 @@ def main():
     ap.add_argument("--height", type=int, default=720)
     ap.add_argument("--backend", default="auto", choices=["auto", "tensorrt", "cpu"])
     ap.add_argument("--no-ocr", action="store_true", help="do not run live OCR feedback")
+    ap.add_argument("--plate", metavar="LABEL",
+                    help="non-interactive: record one block for this label (e.g. 'KOO990 LT') and exit")
     args = ap.parse_args()
 
     session_dir = os.path.join(args.out, args.session)
@@ -162,11 +164,17 @@ def main():
             writer.writerow(["file", "label", "country", "ocr_text", "ocr_conf", "ocr_country", "plate_width_px"])
         print("Saving to %s  (%.0f s per plate, %.0f fps)" % (session_dir, args.seconds, args.fps))
         try:
+            queue = [args.plate] if args.plate else None
             while True:
-                try:
-                    line = input("\nPlate to show (e.g. KOO990 LT; '-' = no plate; Enter = finish): ")
-                except EOFError:
-                    break
+                if queue is not None:  # non-interactive: one block per --plate, then exit
+                    if not queue:
+                        break
+                    line = queue.pop(0)
+                else:
+                    try:
+                        line = input("\nPlate to show (e.g. KOO990 LT; '-' = no plate; Enter = finish): ")
+                    except EOFError:
+                        break
                 if not line.strip():
                     break
                 parsed = parse_label(line)
