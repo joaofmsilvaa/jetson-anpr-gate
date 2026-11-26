@@ -31,8 +31,11 @@ build() {  # onnx engine [extra trtexec args...]
     fi
 }
 
-build "$MODELS/yolo-v9-t-384-license-plates-end2end_op16.onnx" \
-      "$ENGINES/yolo-v9-t-384-license-plates-end2end_op16.engine"
+# Detector input sizes to build (space separated). 512 is the default model (see docs/PLAN.md).
+for size in ${DET_SIZES:-512}; do
+    build "$MODELS/yolo-v9-t-$size-license-plates-end2end_op16.onnx" \
+          "$ENGINES/yolo-v9-t-$size-license-plates-end2end_op16.engine"
+done
 build "$MODELS/cct_s_v2_global_f32in.onnx" "$ENGINES/cct_s_v2_global_f32in.engine" \
       --minShapes=input:1x64x128x3 --optShapes=input:1x64x128x3 --maxShapes=input:4x64x128x3
 echo "engines in $ENGINES"

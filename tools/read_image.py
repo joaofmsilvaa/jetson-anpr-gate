@@ -59,7 +59,7 @@ def main():
     ap.add_argument("--backend", default="auto", choices=["auto", "tensorrt", "cpu"])
     ap.add_argument("--models", default=os.path.join(ROOT, "models", "prepared"))
     ap.add_argument("--engines", default=os.path.join(ROOT, "models", "engines"))
-    ap.add_argument("--margin", type=float, default=0.0, help="crop margin as fraction of box size")
+    ap.add_argument("--margin", type=float, default=0.08, help="crop margin as fraction of box size")
     ap.add_argument("--det-threshold", type=float, default=0.4)
     ap.add_argument("--annotate", metavar="DIR", help="write annotated copies here")
     ap.add_argument("--json", action="store_true", help="one JSON object per image")

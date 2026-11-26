@@ -40,3 +40,29 @@ models/prepared/  ONNX preparados + configuração do OCR (no git); models/engin
   teste dos próprios autores (`tests/assets/`, licença MIT). O notebook Colab com valores numéricos de
   referência fica para a etapa 8, junto com o de treino.
 - Margem do recorte: 0 por defeito (como o fast-alpr); medir 0 vs 8% com as fotos reais.
+
+### Gravações reais (sessão 1, 2026-11-26) e decisões
+Ferramentas: `tools/record_samples.py` (grava blocos por matrícula), `tools/eval_samples.py` (avalia).
+As gravações ficam em `samples/` (fora do git: podem mostrar pessoas).
+
+| Bloco | Situação | Largura | 384, margem 0 | 512, margem 8% |
+|---|---|---|---|---|
+| KOO990 LT | perto | ~600 px | todas as visíveis certas | idem |
+| FM5463 LV | muito perto | 740–880 px | 32 certas, 11 `EM5463` | 37 certas, 8 `EM5463` |
+| GMZ396 LT | longe | ~175 px | 2/45 (detetor falha) | 30/45 certas, 0 erradas |
+| MPO495 LT | longe | 110–145 px | — | 40/45; erros com conf ≤ 0,72 |
+| AYN291 LT | médio | ~135 px | — | 44/44 |
+| MES424 LT | carro inteiro, 720p, foco manual 7 | 50–75 px | — | 0/45: ilegível (sobre-exposto, desfocado), conf ≤ 0,21 |
+| MES424 LT | carro inteiro, 1080p, auto foco/exposição, sem compensação de contraluz | 143–158 px | — | 45/45, conf 1,00 |
+
+Decisões:
+- Detetor por defeito: **512** (o de 384 perde matrículas pequenas; o de 640 foi pior que o de 512).
+  Motor TensorRT: ~41 ms (384: ~27 ms).
+- Margem do recorte: **8%** (reduz a troca F→E quando a moldura encosta às letras).
+- Limiar do detetor mantém-se 0,4 (0,25 só acrescenta leituras vazias).
+- Câmara: a captura (etapa 3) tem de definir os controlos V4L2 no arranque — `focus_auto=1`,
+  `exposure_auto=3`, `white_balance_temperature_auto=1`, `backlight_compensation=0` — porque a webcam
+  guarda o último estado (encontrada com foco e exposição manuais). Avaliar 1920×1080 como resolução por
+  defeito (custo de descodificação MJPEG a medir na etapa 3).
+- Erro conhecido: F→E com confiança alta em matrículas muito próximas; a votação protege; candidato ao
+  retreino.

@@ -7,7 +7,8 @@ from anpr.inference.detector import PlateDetector
 from anpr.inference.ocr import PlateConfig, PlateOcr
 
 # Default model files, relative to a models root that contains one directory per model.
-DETECTOR_ONNX = "yolo-v9-t-384-license-plates-end2end_op16.onnx"
+DETECTOR_SIZE = 512  # 384 missed plates ~170 px wide in 1280x720 frames; see docs/PLAN.md
+DETECTOR_ONNX = "yolo-v9-t-%d-license-plates-end2end_op16.onnx" % DETECTOR_SIZE
 OCR_ONNX = "cct_s_v2_global_f32in.onnx"
 OCR_CONFIG = "cct_s_v2_global_plate_config.yaml"
 
@@ -54,7 +55,7 @@ class PlateReader(object):
 
     @classmethod
     def from_files(cls, det_onnx, det_engine, ocr_onnx, ocr_engine, ocr_config, prefer="auto",
-                   det_size=384, det_threshold=0.4, crop_margin=0.0, max_plates=3):
+                   det_size=DETECTOR_SIZE, det_threshold=0.4, crop_margin=0.08, max_plates=3):
         det_be, w1 = make_backend(det_onnx, det_engine, prefer)
         ocr_be, w2 = make_backend(ocr_onnx, ocr_engine, prefer)
         return cls(PlateDetector(det_be, det_size, det_threshold),
