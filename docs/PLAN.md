@@ -7,7 +7,7 @@ Estado atualizado a cada etapa.
 |---|---|---|
 | 1 | Ambiente verificado, modelos descarregados, JetPack 4.6.6 | feito |
 | 2 | Inferência: TensorRT + CPU, `tools/read_image.py` | feito; ponto de controlo OK (KOO990 LT, conf 1,00, foto de telemóvel) |
-| 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | — |
+| 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | feito (gravações: sessões 1 e 1_1080) |
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | — |
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | — |
 | 6 | Revisão, Testar imagem, Eventos, Estado do sistema | — |
@@ -78,3 +78,13 @@ Sessão `sessao1_1080` (1920×1080, controlos automáticos, detetor 512, margem 
 Leituras parciais de matrículas tapadas existem e podem passar o limiar de confiança; são isoladas
 (1–2 frames), por isso a votação (K=3, 60%) não decide, e um texto parcial só abriria se existisse
 exatamente assim na base de dados.
+
+### Etapa 3
+- `python -m anpr.capture [--source camera|video:F|folder:D@fps]`; unit em `deploy/systemd/anpr-capture.service`.
+- A câmara entrega os JPEG do próprio MJPEG (`CAP_PROP_CONVERT_RGB=0`); são gravados sem descodificar
+  nem recodificar. Só a análise de movimento descodifica (10 fps, cinzento, 320×180).
+- Medido no Nano a 1920×1080@30: 30 fps de entrada, ~26% de um núcleo, 73 MB RSS.
+- Controlos V4L2 aplicados sempre que a câmara abre (`camera.controls`).
+- Estado/heartbeat: `/dev/shm/anpr/capture.json` (a base de dados entra na etapa 4).
+- O fundo por média móvel prolonga o "movimento" ~1–2 s depois de a cena parar (o fundo esquece o
+  objeto), além dos 2 s de `motion.hold_s`; aceitável (só grava mais umas imagens).

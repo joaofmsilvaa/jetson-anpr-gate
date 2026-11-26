@@ -1,0 +1,23 @@
+[Unit]
+Description=ANPR capture (webcam -> motion -> incoming/)
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=anpr
+Group=anpr
+SupplementaryGroups=video
+Environment=ANPR_DATA_DIR=/var/lib/anpr
+Environment=ANPR_SHM_DIR=/dev/shm/anpr
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/opt/anpr/app
+ExecStart=/opt/anpr/venv/bin/python -m anpr.capture
+Restart=always
+RestartSec=2
+WatchdogSec=30
+TimeoutStopSec=10
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target
