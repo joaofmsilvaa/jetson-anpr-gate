@@ -190,7 +190,7 @@ def test_backlog_after_restart_never_decides(env):
     rec.housekeeping()
     assert repo.recent_events(conn) == []
     assert repo.get_gate(conn, now=clock.t)["state"] == 0
-    assert conn.execute("SELECT reason FROM failures").fetchone()["reason"] == "no_consensus"
+    assert conn.execute("SELECT reason FROM failures").fetchone()["reason"] == "too_late"
 
 
 def test_corrupt_image_is_removed_and_gate_stays_closed(env):

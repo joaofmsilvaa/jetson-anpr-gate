@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ T.audit_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.audit_title }}</h1>
+<p class="muted">{{ T.audit_intro }}</p>
+<form class="filters panel" method="get">
+  <div><label for="action">{{ T.audit_action }}</label>
+    <select id="action" name="action"><option value="">{{ T.audit_all }}</option>
+      {% for a in actions %}<option value="{{ a }}" {% if a == action %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <div><label for="user">{{ T.audit_user }}</label>
+    <select id="user" name="user"><option value="">{{ T.audit_all }}</option>
+      {% for u in users %}<option value="{{ u.id }}" {% if u.id == user_id %}selected{% endif %}>{{ u.username }}</option>{% endfor %}</select></div>
+  <div class="actions"><button class="btn" type="submit">{{ T.audit_filter }}</button></div>
+</form>
+<p class="muted">{{ t('audit_count', n=total) }}</p>
+{% if items %}
+<div class="tablewrap">
+<table>
+  <thead><tr><th>{{ T.col_time }}</th><th>{{ T.audit_user }}</th><th>{{ T.audit_action }}</th><th>{{ T.audit_details }}</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+    <tr><td class="num">{{ i.ts | dt }}</td><td>{{ i.user }}</td><td><code>{{ i.action }}</code></td>
+      <td class="details">{% for k, v in i.details | dictsort %}<span class="kv"><span class="k">{{ k }}</span> {{ v | tojson if v is mapping or (v is iterable and v is not string) else v }}</span>{% endfor %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a class="btn small secondary" href="{{ url_for('audit_log', page=page-1, **args) }}">{{ T.prev_page }}</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small secondary" href="{{ url_for('audit_log', page=page+1, **args) }}">{{ T.next_page }}</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}<p class="panel">{{ T.audit_empty }}</p>{% endif %}
+{% endblock %}

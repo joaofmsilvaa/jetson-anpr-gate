@@ -19,7 +19,9 @@ O script pode voltar a ser corrido sempre que se quiser atualizar o código (por
 - cria as pastas de dados em `/var/lib/anpr` e instala os modelos em `/var/lib/anpr/models/current`;
 - gera os motores TensorRT, caso ainda não existam motores feitos neste Nano (cerca de 15 minutos);
 - limita os logs do sistema a 200 MB;
-- instala e arranca os três serviços: `anpr-capture`, `anpr-recognizer` e `anpr-web`;
+- instala e arranca os três serviços (`anpr-capture`, `anpr-recognizer` e `anpr-web`) e o
+  temporizador `anpr-housekeeper.timer`, que limpa o disco a cada 10 minutos;
+- autoriza a dashboard a mudar o modo de energia (só `nvpmodel -m 0` e `-m 1`);
 - na primeira vez, pede o nome e a palavra-passe do primeiro administrador.
 
 No fim, o script mostra o estado dos três serviços. Os três devem aparecer como `active`.
@@ -47,7 +49,11 @@ sudo -u anpr ANPR_DATA_DIR=/var/lib/anpr /opt/anpr/venv/bin/python -m anpr.web c
 ```
 
 `--must-change` obriga a pessoa a escolher uma palavra-passe nova no primeiro login. Os papéis são
-`admin` e `operator`.
+`admin` e `operator`. Normalmente é mais simples usar a página **Users** da dashboard, que só os
+administradores veem.
+
+As definições (limiares, tempos, câmara, quotas de disco) mudam-se na página **Settings** e aplicam-se
+em poucos segundos, sem reiniciar nada.
 
 ## 4. Operação do dia a dia
 
@@ -57,6 +63,8 @@ sudo -u anpr ANPR_DATA_DIR=/var/lib/anpr /opt/anpr/venv/bin/python -m anpr.web c
 | ver os logs do reconhecimento em direto | `journalctl -u anpr-recognizer -f` |
 | reiniciar tudo | `sudo systemctl restart anpr-capture anpr-recognizer anpr-web` |
 | parar tudo | `sudo systemctl stop anpr-capture anpr-recognizer anpr-web` |
+| ver a última limpeza do disco | `journalctl -u anpr-housekeeper -n 5` |
+| correr a limpeza agora | `sudo systemctl start anpr-housekeeper` |
 
 Os serviços arrancam sozinhos quando o Nano liga e reiniciam sozinhos se falharem. Se o
 reconhecimento parar, a cancela fica a 0.

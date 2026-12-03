@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from anpr.logic import plates  # noqa: E402
-from anpr.logic.passage import (INVALID_TEXT, LOW_CONFIDENCE, NO_CONSENSUS, NOPLATE,  # noqa: E402
+from anpr.logic.passage import (INVALID_TEXT, LOW_CONFIDENCE, NO_CONSENSUS, NOPLATE, TOO_LATE,  # noqa: E402
                                 Config, Decide, Delete, Fail, ImageResult, PassageTracker, Read)
 
 T0 = 1795700000.0
@@ -216,7 +216,8 @@ def test_stale_images_never_decide():
         acts += tr.feed(ImageResult("old%d.jpg" % i, T0 + i * 0.2, [rd("KOO990")]), now)
     acts += tr.tick(now)
     assert not [a for a in acts if isinstance(a, Decide)]
-    assert [a.reason for a in acts if isinstance(a, Fail)] == [NO_CONSENSUS]
+    fails = [a for a in acts if isinstance(a, Fail)]
+    assert [a.reason for a in fails] == [TOO_LATE] and fails[0].guess == "KOO990"
 
 
 def test_images_without_plates_are_deleted_and_noplate_is_off_by_default():

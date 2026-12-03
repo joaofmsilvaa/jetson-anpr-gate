@@ -21,6 +21,11 @@
       <li><a href="{{ url_for('review') }}" {% if ep.startswith('review') %}aria-current="page"{% endif %}>{{ T.nav_review }}{% if review_count %} <span class="badge" aria-label="{{ t('nav_review_count', n=review_count) }}">{{ review_count }}</span>{% endif %}</a></li>
       <li><a href="{{ url_for('test_image') }}" {% if ep.startswith('test') %}aria-current="page"{% endif %}>{{ T.nav_test }}</a></li>
       <li><a href="{{ url_for('system') }}" {% if ep == 'system' %}aria-current="page"{% endif %}>{{ T.nav_system }}</a></li>
+      {% if user.role == 'admin' %}
+      <li><a href="{{ url_for('settings_page') }}" {% if ep.startswith('settings') %}aria-current="page"{% endif %}>{{ T.nav_settings }}</a></li>
+      <li><a href="{{ url_for('users') }}" {% if ep.startswith('user') %}aria-current="page"{% endif %}>{{ T.nav_users }}</a></li>
+      <li><a href="{{ url_for('audit_log') }}" {% if ep == 'audit_log' %}aria-current="page"{% endif %}>{{ T.nav_audit }}</a></li>
+      {% endif %}
     </ul>
   </nav>
   <div class="who">

@@ -238,3 +238,31 @@ tr.used td { background: #f1f6ff; }
   .sysgrid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .test-wait::before { animation: none; } }
+
+/* ---- stage 7: settings, users, audit --------------------------------------------------------- */
+.settings-group { margin: 0 0 1.25rem; max-width: 52rem; }
+.settings-group legend { padding: 0; float: left; width: 100%; }
+.settings-group legend h2 { margin: 0 0 .25rem; }
+.setting { clear: both; padding: .35rem 0 .6rem; border-bottom: 1px solid #eef0f2; }
+.setting:last-child { border-bottom: 0; }
+.setting label { margin-top: .4rem; }
+.setting .num-input { max-width: 12rem; }
+.setting-meta { display: block; margin-top: .1rem; }
+.changed { color: var(--warn); margin-left: .25rem; }
+.has-error input, .has-error textarea { border: 2px solid var(--stop); }
+.field-error { margin: .25rem 0 0; color: var(--stop); font-weight: 600; }
+.field-error::before { content: "! "; }
+.mono { font-family: "DejaVu Sans Mono", monospace; font-size: .9rem; }
+.linkbtn-dark { background: none; border: 0; padding: 0; margin-left: .5rem; color: var(--focus); font: inherit; text-decoration: underline; cursor: pointer; }
+.sticky-actions { position: sticky; bottom: 0; background: var(--concrete); padding: .75rem 0; margin-top: 0; border-top: 1px solid var(--rule); }
+form.inline, div.inline { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+form.inline select, div.inline select { width: auto; }
+.row-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: start; }
+.pw-reset summary { list-style: none; }
+.pw-reset summary::-webkit-details-marker { display: none; }
+.pw-reset[open] form { margin-top: .4rem; padding: .5rem .75rem; border: 1px solid var(--rule); border-radius: 4px; background: #fafbfc; min-width: 16rem; }
+.narrow-left { max-width: 30rem; margin-top: 1.25rem; }
+td.details { font-size: .85rem; }
+.kv { display: inline-block; margin-right: .75rem; }
+.kv .k { color: var(--ink-soft); }
+.power-form { margin-top: 1rem; }

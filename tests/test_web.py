@@ -346,3 +346,134 @@ def test_latency_summary_weights_by_images():
     s = latency_summary(rows)
     assert s["images"] == 4 and s["dropped"] == 2 and s["det_avg"] == 55.0 and s["det_p95"] == 100.0
     assert s["ocr_avg"] is None
+
+
+# ---- stage 7: admin pages ---------------------------------------------------------------------
+
+def operator_client(env):
+    app, _paths, conn = env
+    repo.create_user(conn, "op", generate_password_hash("operator-pw"), "operator")
+    c = app.test_client()
+    login(c, "op", "operator-pw")
+    return c
+
+
+def test_admin_pages_are_admin_only(env, client):
+    op = operator_client(env)
+    for url in ("/settings", "/users", "/audit"):
+        assert client.get(url).status_code == 200
+        assert op.get(url).status_code == 403
+    token = csrf(op, "/live")
+    assert op.post("/system/power", data={"mode": "1", "csrf_token": token}).status_code == 403
+    assert b"/settings" not in op.get("/live").data and b"/settings" in client.get("/live").data
+
+
+def test_settings_save_validate_reset(client, env):
+    conn = env[2]
+    html = client.get("/settings").get_data(as_text=True)
+    assert "Equal readings needed" in html and "Default: 3" in html
+    token = csrf(client, "/settings")
+    v0 = repo.settings_version(conn)
+    # one bad value -> nothing saved, error shown next to the field
+    r = client.post("/settings", data={"csrf_token": token, "recognition.votes_k": "5",
+                                       "recognition.consensus": "2"})
+    assert r.status_code == 400 and b"must be between 0.5 and 1.0" in r.data and b'aria-invalid="true"' in r.data
+    assert repo.settings_version(conn) == v0 and repo.settings_overrides(conn) == {}
+    # good values (comma decimal accepted); unchanged fields are not stored
+    r = client.post("/settings", data={"csrf_token": token, "recognition.votes_k": "4", "recognition.consensus": "0,7",
+                                       "camera.device": "/dev/video0", "recognition.noplate_enabled": "on"})
+    assert r.status_code == 302
+    assert repo.settings_overrides(conn) == {"recognition.votes_k": 4, "recognition.consensus": 0.7,
+                                             "recognition.noplate_enabled": True}
+    assert repo.settings_version(conn) == v0 + 1
+    # an absent checkbox means off; setting a value equal to the default removes the override
+    r = client.post("/settings", data={"csrf_token": token, "recognition.votes_k": "3"})
+    assert repo.settings_overrides(conn) == {"recognition.consensus": 0.7}
+    # reset one
+    client.post("/settings/reset/recognition.consensus", data={"csrf_token": token})
+    assert repo.settings_overrides(conn) == {}
+    rows = conn.execute("SELECT details_json FROM audit_log WHERE action = 'settings_changed'").fetchall()
+    assert len(rows) == 3 and '"from": 3' in rows[0][0]
+
+
+def test_settings_dict_field(client, env):
+    conn = env[2]
+    token = csrf(client, "/settings")
+    r = client.post("/settings", data={"csrf_token": token, "camera.controls": "{not json"})
+    assert r.status_code == 400 and b"JSON object" in r.data
+    r = client.post("/settings", data={"csrf_token": token, "camera.controls": '{"focus_auto": 0, "focus_absolute": 10}'})
+    assert r.status_code == 302
+    assert repo.settings_overrides(conn)["camera.controls"] == {"focus_auto": 0, "focus_absolute": 10}
+
+
+def test_users_create_role_and_last_admin(client, env):
+    app, _paths, conn = env
+    token = csrf(client, "/users")
+    r = client.post("/users/new", data={"csrf_token": token, "username": "bad name!", "password": "longenough"})
+    assert r.status_code == 400
+    r = client.post("/users/new", data={"csrf_token": token, "username": "maria", "role": "operator",
+                                        "password": "temporary-1"})
+    assert r.status_code == 302
+    maria = repo.get_user_by_name(conn, "maria")
+    assert maria["role"] == "operator" and maria["must_change_password"] == 1
+    assert client.post("/users/new", data={"csrf_token": token, "username": "maria",
+                                           "password": "temporary-1"}).status_code == 400
+    admin = repo.get_user_by_name(conn, "admin")
+    # the only admin cannot be demoted nor disabled, and nobody can disable themself
+    client.post("/users/%d/role" % admin["id"], data={"csrf_token": token, "role": "operator"})
+    assert repo.get_user(conn, admin["id"])["role"] == "admin"
+    client.post("/users/%d/deactivate" % admin["id"], data={"csrf_token": token})
+    assert repo.get_user(conn, admin["id"])["active"] == 1
+    # promote maria, then the first admin may be demoted
+    client.post("/users/%d/role" % maria["id"], data={"csrf_token": token, "role": "admin"})
+    assert repo.get_user(conn, maria["id"])["role"] == "admin"
+    assert repo.count_active_admins(conn) == 2
+
+
+def test_disabled_user_is_signed_out_and_password_reset(client, env):
+    app, _paths, conn = env
+    op = operator_client(env)
+    assert op.get("/live").status_code == 200
+    uid = repo.get_user_by_name(conn, "op")["id"]
+    token = csrf(client, "/users")
+    client.post("/users/%d/deactivate" % uid, data={"csrf_token": token})
+    assert op.get("/live").status_code == 302                     # existing session no longer works
+    assert login(app.test_client(), "op", "operator-pw").status_code == 403
+    client.post("/users/%d/activate" % uid, data={"csrf_token": token})
+    client.post("/users/%d/password" % uid, data={"csrf_token": token, "password": "brand-new-pw"})
+    c = app.test_client()
+    assert login(c, "op", "brand-new-pw").status_code == 302
+    assert c.get("/live").headers["Location"].endswith("/password")  # must choose their own
+    actions = [r["action"] for r in conn.execute("SELECT action FROM audit_log")]
+    assert {"user_deactivated", "user_activated", "user_password_reset"} <= set(actions)
+
+
+def test_audit_page_filters(client, env):
+    conn = env[2]
+    repo.audit(conn, None, "housekeeper_removed", {"failures": 2})
+    html = client.get("/audit").get_data(as_text=True)
+    assert "housekeeper_removed" in html and "system" in html and "login" in html
+    html = client.get("/audit?action=housekeeper_removed").get_data(as_text=True)
+    assert "Entries: 1" in html
+
+
+def test_power_mode_uses_sudo_nvpmodel(client, env, monkeypatch):
+    from anpr.web import views_admin
+    calls = []
+
+    class Done(object):
+        returncode, stdout = 0, b""
+
+    def fake_run(cmd, **kw):
+        if "-m" in cmd:  # ignore the System page's own "nvpmodel -q"
+            calls.append(cmd)
+        return Done()
+    monkeypatch.setattr(views_admin.subprocess, "run", fake_run)
+    token = csrf(client, "/system")
+    r = client.post("/system/power", data={"mode": "1", "csrf_token": token}, follow_redirects=True)
+    assert calls == [["sudo", "-n", "/usr/sbin/nvpmodel", "-m", "1"]] and b"Power mode is now 5W" in r.data
+    client.post("/system/power", data={"mode": "7", "csrf_token": token})
+    assert len(calls) == 1
+    Done.returncode = 1
+    r = client.post("/system/power", data={"mode": "0", "csrf_token": token}, follow_redirects=True)
+    assert b"could not be changed" in r.data

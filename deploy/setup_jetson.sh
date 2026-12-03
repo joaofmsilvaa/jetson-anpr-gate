@@ -9,8 +9,9 @@
 #      pinned pip packages, ONNX Runtime wheel from NVIDIA (sha256 checked)
 #   3. data folders under /var/lib/anpr; models under /var/lib/anpr/models/<version> + `current` link;
 #      TensorRT engines copied from models/engines/ if they were built on this Nano, otherwise built (~15 min)
-#   4. journald size limit; systemd units installed, enabled and (re)started (anpr-web also makes
-#      the power sensor readable at each start)
+#   4. journald size limit; sudoers rule for the power mode (nvpmodel -m 0|1 only); systemd units
+#      installed, enabled and (re)started, housekeeper timer (anpr-web also makes the power sensor
+#      readable at each start)
 #   5. first administrator account, if there is none (asks for a password)
 set -euo pipefail
 
@@ -99,12 +100,17 @@ MaxRetentionSec=1month
 EOF
 systemctl restart systemd-journald
 rm -f /etc/tmpfiles.d/anpr.conf  # replaced by ExecStartPre in anpr-web.service (tmpfiles ignored the sysfs links)
-for s in $SERVICES; do install -m 0644 "$APP/deploy/systemd/$s.service" /etc/systemd/system/; done
+# power mode switch from the dashboard: sudo limited to "nvpmodel -m 0|1" (checked before install)
+visudo -cqf "$APP/deploy/sudoers/anpr" || die "deploy/sudoers/anpr is not valid"
+install -m 0440 -o root -g root "$APP/deploy/sudoers/anpr" /etc/sudoers.d/anpr
+for s in $SERVICES anpr-housekeeper; do install -m 0644 "$APP/deploy/systemd/$s.service" /etc/systemd/system/; done
+install -m 0644 "$APP/deploy/systemd/anpr-housekeeper.timer" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable $SERVICES >/dev/null
+systemctl enable --now anpr-housekeeper.timer >/dev/null
 systemctl restart $SERVICES
 sleep 3
-for s in $SERVICES; do printf '%-18s %s\n' "$s" "$(systemctl is-active "$s" || true)"; done
+for s in $SERVICES anpr-housekeeper.timer; do printf '%-24s %s\n' "$s" "$(systemctl is-active "$s" || true)"; done
 
 step "5/5 first administrator"
 users=$(cd "$APP" && sudo -u anpr "$VENV/bin/python" -c "

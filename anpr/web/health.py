@@ -77,6 +77,13 @@ def collect(conn, paths, settings, now=None):
         out["disk"] = {"level": "bad" if low else ("warn" if gb < 2 * settings["disk.min_free_gb"] else "ok"),
                        "text": t("health_low_disk") if low else t("health_free", gb="%.1f" % gb),
                        "detail": "%.1f of %.1f GB free" % (gb, total / 1024.0 ** 3)}
+        if not low and "storage.dataset_warn_gb" in settings:
+            from anpr.web import sysinfo  # cached folder sizes (30 s)
+            ds = [f for f in sysinfo.storage(paths, settings)["folders"] if f["name"] == "dataset"]
+            if ds and ds[0]["bytes"] > settings["storage.dataset_warn_gb"] * 1024.0 ** 3:
+                out["disk"] = {"level": "warn", "text": t("health_dataset_big"),
+                               "detail": "dataset/ %.1f GB (warning above %s GB); export and clear it"
+                                         % (ds[0]["bytes"] / 1024.0 ** 3, settings["storage.dataset_warn_gb"])}
     except OSError as exc:
         out["disk"] = {"level": "bad", "text": t("health_offline"), "detail": str(exc)}
 

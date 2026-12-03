@@ -18,11 +18,12 @@ from anpr.logic import plates as plate_rules
 from anpr.storage import repo
 from anpr.web import health, sysinfo
 from anpr.web.strings import T, t
+from anpr.web.views_admin import POWER_MODES
 
 EVENTS_PAGE = 50
 JOB_KEEP_S = 3600          # uploaded test images are removed after an hour
 JOB_STALE_S = 15.0         # pending longer than this while the recognizer is down -> tell the user
-REASONS = ("low_confidence", "no_consensus", "invalid_text", "noplate")
+REASONS = ("low_confidence", "no_consensus", "invalid_text", "noplate", "too_late")
 
 
 def _parse_day(value, end=False):
@@ -249,5 +250,5 @@ def register(app, h):
             "system.html", services=services, lat=lat, mem=mem, temps=sorted(temps.items()),
             temp_warn=health.TEMP_WARN_C, temp_crit=health.TEMP_CRIT_C,
             cpu=sysinfo.cpu_usage(), gpu=sysinfo.gpu_load(), power=sysinfo.power_rails(),
-            power_mode=sysinfo.power_mode(), storage=sysinfo.storage(paths), models=sysinfo.models_installed(paths),
+            power_mode=sysinfo.power_mode(), power_modes=POWER_MODES, storage=sysinfo.storage(paths, h.settings()), models=sysinfo.models_installed(paths),
             health=health.collect(conn, paths, h.settings(), now), now=now)

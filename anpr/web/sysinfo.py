@@ -8,9 +8,6 @@ import time
 GPU_LOAD = "/sys/devices/gpu.0/load"   # per mille
 INA_GLOB = "/sys/bus/i2c/drivers/ina3221x/*/iio:device*"
 
-# Disk budget (docs/DESIGN.md 7.8); stage 7 moves these into Settings.
-QUOTAS_GB = {"events": None, "failed": 3.0, "dataset": 2.0, "incoming": None, "jobs": None}
-IMAGE_BUDGET_GB = 8.0
 
 _lock = threading.Lock()
 _cache = {}
@@ -26,6 +23,11 @@ def _cached(key, ttl, fn):
     with _lock:
         _cache[key] = (now, value)
     return value
+
+
+def forget(key):
+    with _lock:
+        _cache.pop(key, None)
 
 
 def _read(path):
@@ -114,16 +116,23 @@ def dir_size(path):
     return total, files
 
 
-def storage(paths):
+def storage(paths, settings):
+    """Folder sizes against the limits in Settings (docs/DESIGN.md 7.8). Cached 30 s."""
+    limits = {"failed": settings["storage.failed_quota_gb"], "dataset": settings["storage.dataset_warn_gb"]}
+
     def compute():
         rows = []
         for name in ("events", "failed", "dataset", "incoming", "jobs"):
             size, files = dir_size(os.path.join(paths.data, name))
-            rows.append({"name": name, "bytes": size, "files": files, "quota_gb": QUOTAS_GB.get(name)})
+            rows.append({"name": name, "bytes": size, "files": files})
         st = os.statvfs(paths.data)
-        return {"folders": rows, "images_total": sum(r["bytes"] for r in rows), "budget_gb": IMAGE_BUDGET_GB,
+        return {"folders": rows, "images_total": sum(r["bytes"] for r in rows),
                 "free": st.f_bavail * st.f_frsize, "size": st.f_blocks * st.f_frsize}
-    return _cached("storage:" + paths.data, 30.0, compute)
+    out = dict(_cached("storage:" + paths.data, 30.0, compute))
+    out["folders"] = [dict(r, quota_gb=limits.get(r["name"])) for r in out["folders"]]
+    out["budget_gb"] = settings["storage.images_budget_gb"]
+    out["events_keep_days"] = settings["storage.events_keep_days"]
+    return out
 
 
 def models_installed(paths):

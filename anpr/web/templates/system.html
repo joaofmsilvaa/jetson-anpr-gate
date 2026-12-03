@@ -66,6 +66,16 @@
         {% if power %}{% for name, mw in power %}{{ name }} {{ '%.2f' | format(mw / 1000.0) }} W{% if not loop.last %}<br>{% endif %}{% endfor %}
         {% else %}<span class="muted">{{ T.system_power_na }}</span>{% endif %}</dd></div>
     </dl>
+    {% if user.role == 'admin' %}
+    <form method="post" action="{{ url_for('power_mode') }}" class="power-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="mode">{{ T.power_title }} <span class="hint">{{ T.power_help }}</span></label>
+      <div class="inline">
+        <select id="mode" name="mode">{% for m, label in power_modes | dictsort %}<option value="{{ m }}" {% if power_mode and label.startswith(power_mode) %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button class="btn small secondary" type="submit">{{ T.power_set }}</button>
+      </div>
+    </form>
+    {% endif %}
     <h2 class="sub">{{ T.system_temps }}</h2>
     <ul class="temps">
       {% for name, c in temps %}
@@ -82,7 +92,7 @@
       {% for f in storage.folders %}
         {% set over = f.quota_gb and f.bytes > f.quota_gb * 1073741824 %}
         <tr><td>{{ f.name }}/</td><td class="num">{{ gb(f.bytes) }}</td><td class="num">{{ f.files }}</td>
-          <td class="num">{% if f.quota_gb %}<span class="{{ 'tag stop' if over else '' }}">{{ f.quota_gb }} GB</span>{% else %}–{% endif %}</td></tr>
+          <td class="num">{% if f.quota_gb %}<span class="{{ 'tag stop' if over else '' }}">{{ f.quota_gb }} GB</span>{% elif f.name == 'events' %}{{ storage.events_keep_days }} d{% else %}–{% endif %}</td></tr>
       {% endfor %}
         <tr><td><strong>{{ T.system_images_total }}</strong></td><td class="num"><strong>{{ gb(storage.images_total) }}</strong></td><td></td><td class="num">{{ storage.budget_gb }} GB</td></tr>
       </tbody>

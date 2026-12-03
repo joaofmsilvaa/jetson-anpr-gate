@@ -41,7 +41,30 @@ SPEC = [
     ("recognition.noplate_enabled", False, bool,
      "Keep one image per minute when there is movement but no plate is found (to find detector misses)."),
     ("gate.open_seconds", 5.0, float, "How long the gate signal stays at 1 after an allowed plate."),
+    # storage (docs/DESIGN.md 7.8; applied by anpr-housekeeper every 10 minutes)
+    ("storage.images_budget_gb", 8.0, float, "Space all saved images may use together; the oldest are removed above it."),
+    ("storage.events_keep_days", 90, int, "Days the plate photo of each decision is kept."),
+    ("storage.failed_quota_gb", 3.0, float, "Space for images waiting for review; the oldest are removed above it."),
+    ("storage.dataset_warn_gb", 2.0, float, "Warn on the dashboard when the training data is larger than this."),
+    ("storage.orphan_minutes", 10, int, "Unprocessed or test images older than this many minutes are removed."),
 ]
+
+# Allowed range (inclusive) for numbers; values outside are refused with a clear message.
+RANGES = {
+    "camera.width": (160, 4096), "camera.height": (120, 2160), "camera.fps": (1, 60),
+    "motion.analysis_fps": (1.0, 30.0), "motion.pixel_delta": (1, 255), "motion.threshold": (0.0001, 0.5),
+    "motion.hold_s": (0.0, 30.0), "motion.background_alpha": (0.001, 1.0),
+    "capture.motion_fps": (0.5, 15.0), "capture.idle_fps": (0.0, 5.0), "capture.max_incoming": (5, 500),
+    "capture.preview_fps": (0.0, 10.0), "disk.min_free_gb": (0.5, 50.0),
+    "recognition.det_threshold": (0.05, 0.99), "recognition.crop_margin": (0.0, 0.5),
+    "recognition.max_plates": (1, 10), "recognition.min_ocr_conf": (0.0, 1.0), "recognition.votes_k": (1, 10),
+    "recognition.consensus": (0.5, 1.0), "recognition.passage_gap_s": (0.3, 10.0),
+    "recognition.passage_max_s": (2.0, 120.0), "recognition.cooldown_s": (0.0, 600.0),
+    "gate.open_seconds": (0.5, 120.0),
+    "storage.images_budget_gb": (0.5, 200.0), "storage.events_keep_days": (1, 3650),
+    "storage.failed_quota_gb": (0.1, 100.0), "storage.dataset_warn_gb": (0.1, 100.0),
+    "storage.orphan_minutes": (2, 1440),
+}
 
 DEFAULTS = dict((k, d) for k, d, _, _ in SPEC)
 TYPES = dict((k, t) for k, _, t, _ in SPEC)
@@ -64,8 +87,23 @@ def coerce(key, value):
             return value.strip().lower() in ("true", "1", "on")
         raise ValueError("%s must be true or false" % key)
     if t is int and isinstance(value, float) and not value.is_integer():
-        raise ValueError("%s must be an integer" % key)
-    return t(value)
+        raise ValueError("%s must be a whole number" % key)
+    if t in (int, float) and isinstance(value, str):
+        value = value.strip().replace(",", ".")
+        if t is int and value.endswith(".0"):
+            value = value[:-2]
+    try:
+        out = t(value)
+    except (TypeError, ValueError):
+        raise ValueError("%s must be %s" % (key, "a whole number" if t is int else "a number" if t is float else "text"))
+    if t is str:
+        out = out.strip()
+        if not out:
+            raise ValueError("%s cannot be empty" % key)
+    rng = RANGES.get(key)
+    if rng and not (rng[0] <= out <= rng[1]):
+        raise ValueError("%s must be between %s and %s" % (key, rng[0], rng[1]))
+    return out
 
 
 def merged(overrides):

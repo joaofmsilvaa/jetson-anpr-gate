@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ T.users_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.users_title }}</h1>
+<p class="muted">{{ T.users_roles_help }}</p>
+<div class="tablewrap">
+<table>
+  <thead><tr><th>{{ T.users_username }}</th><th>{{ T.users_role }}</th><th>{{ T.users_status }}</th><th class="hide-sm">{{ T.users_last_login }}</th><th>{{ T.col_actions }}</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td><strong>{{ u.username }}</strong>{% if u.id == user.id %} <span class="muted">({{ T.users_you }})</span>{% endif %}</td>
+      <td>
+        <form method="post" action="{{ url_for('user_action', user_id=u.id, action='role') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="skip" for="role-{{ u.id }}">{{ T.users_role }} {{ u.username }}</label>
+          <select id="role-{{ u.id }}" name="role">
+            <option value="operator" {% if u.role == 'operator' %}selected{% endif %}>{{ T.role_operator }}</option>
+            <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>{{ T.role_admin }}</option>
+          </select>
+          <button class="btn small secondary" type="submit">{{ T.users_save_role }}<span class="skip"> {{ u.username }}</span></button>
+        </form>
+      </td>
+      <td>{% if u.active %}<span class="tag go">{{ T.users_active }}</span>{% else %}<span class="tag stop">{{ T.users_inactive }}</span>{% endif %}</td>
+      <td class="hide-sm num">{{ u.last_login_at | dt('%Y-%m-%d %H:%M') if u.last_login_at else '–' }}</td>
+      <td>
+        <div class="row-actions">
+        {% if u.id != user.id %}
+        <form method="post" action="{{ url_for('user_action', user_id=u.id, action='deactivate' if u.active else 'activate') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn small secondary" type="submit">{{ T.users_deactivate if u.active else T.users_activate }}<span class="skip"> {{ u.username }}</span></button>
+        </form>
+        {% endif %}
+        <details class="pw-reset">
+          <summary class="btn small secondary">{{ T.users_reset }}<span class="skip"> {{ u.username }}</span></summary>
+          <form method="post" action="{{ url_for('user_action', user_id=u.id, action='password') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="pw-{{ u.id }}">{{ t('users_new_password', name=u.username) }}</label>
+            <input id="pw-{{ u.id }}" name="password" type="password" minlength="8" autocomplete="new-password" required>
+            <div class="actions"><button class="btn small" type="submit">{{ T.users_reset }}</button></div>
+          </form>
+        </details>
+        </div>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<section class="panel narrow-left" aria-labelledby="add-h">
+  <h2 id="add-h">{{ T.users_add }}</h2>
+  <form method="post" action="{{ url_for('user_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="username">{{ T.users_username }} <span class="hint">{{ T.users_username_hint }}</span></label>
+    <input id="username" name="username" type="text" value="{{ form.username or '' }}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <label for="role">{{ T.users_role }}</label>
+    <select id="role" name="role">
+      <option value="operator" {% if form.role != 'admin' %}selected{% endif %}>{{ T.role_operator }}</option>
+      <option value="admin" {% if form.role == 'admin' %}selected{% endif %}>{{ T.role_admin }}</option>
+    </select>
+    <label for="password">{{ T.users_temp_password }} <span class="hint">{{ T.users_temp_hint }}</span></label>
+    <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+    <div class="actions"><button class="btn" type="submit">{{ T.users_create }}</button></div>
+  </form>
+</section>
+{% endblock %}

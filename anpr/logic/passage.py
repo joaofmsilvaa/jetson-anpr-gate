@@ -22,6 +22,7 @@ Rules
 from collections import Counter
 
 LOW_CONFIDENCE, NO_CONSENSUS, INVALID_TEXT, NOPLATE = "low_confidence", "no_consensus", "invalid_text", "noplate"
+TOO_LATE = "too_late"  # the reads agreed, but the images were already too old to decide
 
 
 class Read(object):
@@ -122,6 +123,7 @@ class Passage(object):
         self.valid = []             # (ts, Read) valid reads
         self.decided = set()        # texts decided or locked in this passage
         self.had_decision = False   # an event was emitted (or a cooldown lock): success
+        self.too_late = False       # a consensus was reached only on stale images
 
 
 class PassageTracker(object):
@@ -206,6 +208,7 @@ class PassageTracker(object):
         if votes < self.cfg.k or float(votes) / len(pool) < self.cfg.consensus:
             return []
         if not fresh:
+            p.too_late = True
             return []  # stale images never decide
         if p.decided:
             recent = [r.text for ts, r in p.valid if ts >= img.ts - self.cfg.recent_s]
@@ -228,7 +231,9 @@ class PassageTracker(object):
             return []
         if p.had_decision:
             return [Delete(p.best.path)]
-        if p.valid:
+        if p.too_late:
+            reason, pool = TOO_LATE, [r for _, r in p.valid]
+        elif p.valid:
             reason, pool = NO_CONSENSUS, [r for _, r in p.valid]
         elif any(r.text_ok for _, r in p.reads):
             reason, pool = LOW_CONFIDENCE, [r for _, r in p.reads if r.text_ok]

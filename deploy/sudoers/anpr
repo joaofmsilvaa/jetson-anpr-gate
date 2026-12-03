@@ -1,0 +1,2 @@
+# ANPR dashboard: the service user may switch only between the two Nano power modes (MAXN, 5W).
+anpr ALL=(root) NOPASSWD: /usr/sbin/nvpmodel -m 0, /usr/sbin/nvpmodel -m 1

@@ -17,7 +17,7 @@ from anpr.common.paths import Paths
 from anpr.inference.regions import REGION_ISO
 from anpr.logic import plates as plate_rules
 from anpr.storage import db, repo
-from anpr.web import health, views_ops
+from anpr.web import health, views_admin, views_ops
 from anpr.web.strings import T, t
 
 GATE_REFUSAL_SHOW_S = 5.0     # red "not allowed" shown this long after a refusal
@@ -403,6 +403,7 @@ def create_app(paths=None, testing=False):
     hlp.paths, hlp.get_db, hlp.current_user, hlp.audit = paths, get_db, current_user, audit
     hlp.login_required, hlp.settings, hlp.event_dict, hlp.fmt_time = login_required, settings, event_dict, fmt_time
     views_ops.register(app, hlp)
+    views_admin.register(app, hlp)
 
     # ---- errors ----------------------------------------------------------------------------------
     @app.errorhandler(403)

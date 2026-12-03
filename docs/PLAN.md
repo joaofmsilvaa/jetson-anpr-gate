@@ -10,8 +10,8 @@ Estado atualizado a cada etapa.
 | 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | feito (gravações: sessões 1 e 1_1080) |
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | feito |
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | feito (instalado e testado com matrículas reais) |
-| 6 | Revisão, Testar imagem, Eventos, Estado do sistema | código feito; falta voltar a correr `sudo deploy/setup_jetson.sh` |
-| 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | — |
+| 6 | Revisão, Testar imagem, Eventos, Estado do sistema | feito (instalado) |
+| 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | código feito; falta correr `sudo deploy/setup_jetson.sh` |
 | 8 | Dataset, notebook Colab, instalação de modelos | — |
 | 9 | `setup_jetson.sh`, `jetson_selftest.sh`, `INSTALL.md` | — |
 
@@ -185,3 +185,41 @@ exatamente assim na base de dados.
 - **Pequena imprecisão conhecida:** uma passagem cujas imagens já são "velhas" quando chegam ao
   recognizer fica registada como `no_consensus`, mesmo com todas as leituras iguais. Não decidir está
   certo; o nome do motivo é que engana. Fica para rever na etapa 7.
+
+## Etapa 7: notas
+
+- **Definições (admin):** todas as definições agrupadas (cancela, reconhecimento, câmara, movimento,
+  gravação de imagens, armazenamento).
+  - Cada campo tem um nome simples, uma explicação, o valor por defeito e os limites permitidos.
+  - Cada definição passou a ter limites (`RANGES` em `anpr/common/settings.py`). Os números aceitam
+    vírgula decimal.
+  - Se algum valor for inválido, nada é guardado e o erro aparece junto ao campo.
+  - Um valor igual ao de origem remove a alteração. "Use default" repõe uma definição.
+  - Os serviços aplicam as alterações em menos de 5 s, sem reiniciar; uma alteração à câmara faz a
+    captura reabri-la. Tudo fica na auditoria, com os valores antes e depois.
+- **Utilizadores (admin):**
+  - criar (com palavra-passe temporária e mudança obrigatória no primeiro login), mudar o papel,
+    desativar/ativar e definir uma palavra-passe temporária nova;
+  - não é possível ficar sem nenhum administrador ativo, nem desativar a própria conta;
+  - uma conta desativada perde logo a sessão.
+- **Auditoria (admin):** lista paginada com filtros por ação e por utilizador. As ações do sistema
+  (housekeeper) aparecem como "system".
+- **Modo de energia (admin)**, na página System: chama `sudo -n /usr/sbin/nvpmodel -m 0|1`. A regra
+  em `/etc/sudoers.d/anpr` só permite esses dois comandos e é validada com `visudo` antes de ser
+  instalada.
+- **`anpr-housekeeper`** corre a cada 10 min (timer do systemd), com prioridade baixa de CPU e disco:
+  - imagens órfãs em `incoming/` (ao fim de 10 min) e em `jobs/` (ao fim de 1 h), e `.tmp`
+    abandonados;
+  - fotos das decisões com mais de 90 dias (os eventos ficam na base de dados);
+  - quota de `failed/` (3 GB): remove as falhas pendentes mais antigas;
+  - orçamento total de imagens (8 GB): remove primeiro as fotos de eventos mais antigas e depois as
+    falhas; `dataset/` conta para o total mas nunca é apagado;
+  - apaga métricas com mais de 30 dias e testes de imagem com mais de 7 dias; `VACUUM` semanal;
+  - regista um sinal de vida e uma entrada na auditoria quando remove alguma coisa.
+
+  Todos os limites estão nas Definições. A dashboard avisa quando o dataset passa os 2 GB.
+- **Novo motivo de falha `too_late`:** as leituras concordavam, mas as imagens chegaram tarde demais
+  para decidir. Corrige a imprecisão anotada na etapa 6. Dois testes antigos confirmavam o motivo
+  errado e foram atualizados.
+- O teste `test_service_survives_missing_camera` passou a correr 1,5 s em vez de 0,6 s. Com o Nano
+  carregado só conseguia 2 das 3 tentativas esperadas.

@@ -1,0 +1,15 @@
+[Unit]
+Description=ANPR housekeeper (disk budget, retention, clean-up; one run)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=anpr
+Group=anpr
+Environment=ANPR_DATA_DIR=/var/lib/anpr
+Environment=ANPR_SHM_DIR=/dev/shm/anpr
+WorkingDirectory=/opt/anpr/app
+ExecStart=/opt/anpr/venv/bin/python -m anpr.housekeeper
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=600

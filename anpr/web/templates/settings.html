@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ T.settings_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.settings_title }}</h1>
+<p class="muted">{{ T.settings_intro }}</p>
+<form method="post" id="settings-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for group, items in groups %}
+  <fieldset class="panel settings-group">
+    <legend><h2>{{ group }}</h2></legend>
+    {% for it in items %}
+    {% set fid = it.key.replace('.', '-') %}
+    {% set err = errors.get(it.key) %}
+    {% set val = form.get(it.key, display(current[it.key])) %}
+    <div class="setting{{ ' has-error' if err }}" id="{{ fid }}">
+      {% if it.type == 'bool' %}
+        <label class="choice"><input type="checkbox" name="{{ it.key }}" {% if current[it.key] %}checked{% endif %}
+               aria-describedby="{{ fid }}-help"> {{ it.label }}</label>
+      {% else %}
+        <label for="{{ fid }}-input">{{ it.label }}</label>
+        {% if it.type == 'dict' %}
+        <textarea id="{{ fid }}-input" name="{{ it.key }}" class="mono" rows="3" spellcheck="false" aria-describedby="{{ fid }}-help{{ ' ' ~ fid ~ '-err' if err }}"
+                  {% if err %}aria-invalid="true"{% endif %}>{{ val }}</textarea>
+        {% else %}
+        <input id="{{ fid }}-input" name="{{ it.key }}" type="text" value="{{ val }}" {% if it.type in ('int', 'float') %}inputmode="decimal" class="num-input"{% endif %}
+               aria-describedby="{{ fid }}-help{{ ' ' ~ fid ~ '-err' if err }}" {% if err %}aria-invalid="true"{% endif %} spellcheck="false">
+        {% endif %}
+      {% endif %}
+      {% if err %}<p class="field-error" id="{{ fid }}-err">{{ err }}</p>{% endif %}
+      <p class="hint" id="{{ fid }}-help">{{ it.help }}
+        <span class="setting-meta">{{ t('settings_default', value=display(it.default)) }}{% if it.range %}. {{ t('settings_range', lo=it.range[0], hi=it.range[1]) }}{% endif %}.
+        {% if it.key in overrides %}<strong class="changed">{{ T.settings_changed_mark }}</strong>
+          <button class="linkbtn-dark" type="submit" form="reset-{{ fid }}">{{ T.settings_reset }}</button>{% endif %}</span></p>
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  <div class="actions sticky-actions"><button class="btn" type="submit">{{ T.settings_save }}</button></div>
+</form>
+{% for group, items in groups %}{% for it in items %}{% if it.key in overrides %}
+<form method="post" action="{{ url_for('settings_reset', key=it.key) }}" id="reset-{{ it.key.replace('.', '-') }}" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+{% endif %}{% endfor %}{% endfor %}
+{% endblock %}

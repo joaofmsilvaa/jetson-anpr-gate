@@ -283,3 +283,56 @@ def finish_test_job(conn, job_id, status, result):
 
 def metrics_since(conn, minute_from):
     return conn.execute("SELECT * FROM metrics WHERE minute >= ? ORDER BY minute", (minute_from,)).fetchall()
+
+
+# ---- users (admin) -----------------------------------------------------------------------------
+
+def list_users(conn):
+    return conn.execute("SELECT * FROM users ORDER BY username COLLATE NOCASE").fetchall()
+
+
+def count_active_admins(conn):
+    return conn.execute("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1").fetchone()[0]
+
+
+def set_user_role(conn, user_id, role):
+    conn.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+
+
+def set_user_active(conn, user_id, active):
+    conn.execute("UPDATE users SET active = ? WHERE id = ?", (int(bool(active)), user_id))
+
+
+# ---- settings (admin) --------------------------------------------------------------------------
+
+def save_settings(conn, values, user_id=None):
+    """Store several overrides at once (one version bump). values: key -> already coerced value;
+    a value of None removes the override (back to the default)."""
+    now = _now()
+    with transaction(conn):
+        for key, value in values.items():
+            if value is None:
+                conn.execute("DELETE FROM settings WHERE key = ?", (key,))
+            else:
+                conn.execute("INSERT OR REPLACE INTO settings (key, value_json, updated_at, updated_by)"
+                             " VALUES (?, ?, ?, ?)", (key, json.dumps(value), now, user_id))
+        conn.execute("UPDATE settings_version SET version = version + 1 WHERE id = 1")
+
+
+# ---- audit (admin) -----------------------------------------------------------------------------
+
+def list_audit(conn, action=None, user_id=None, limit=50, offset=0):
+    where, args = [], []
+    if action:
+        where.append("a.action = ?"); args.append(action)
+    if user_id:
+        where.append("a.user_id = ?"); args.append(user_id)
+    w = (" WHERE " + " AND ".join(where)) if where else ""
+    total = conn.execute("SELECT COUNT(*) FROM audit_log a" + w, args).fetchone()[0]
+    rows = conn.execute("SELECT a.*, u.username FROM audit_log a LEFT JOIN users u ON u.id = a.user_id" + w +
+                        " ORDER BY a.ts DESC, a.id DESC LIMIT ? OFFSET ?", args + [limit, offset]).fetchall()
+    return rows, total
+
+
+def audit_actions(conn):
+    return [r[0] for r in conn.execute("SELECT DISTINCT action FROM audit_log ORDER BY action")]

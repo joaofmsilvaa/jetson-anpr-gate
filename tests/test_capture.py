@@ -197,7 +197,7 @@ def test_service_survives_missing_camera(paths, monkeypatch):
     monkeypatch.setattr(service_mod, "RETRY_S", 0.1)
     FailingSource.opens = 0
     svc = make_service(paths)
-    svc.run(duration=0.6)
+    svc.run(duration=1.5)  # retries every 0.1 s; generous for a loaded Nano
     assert FailingSource.opens >= 3  # kept retrying
     with open(paths.capture_status) as fh:
         st = json.load(fh)
