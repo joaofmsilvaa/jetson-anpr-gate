@@ -11,6 +11,9 @@ Environment=ANPR_DATA_DIR=/var/lib/anpr
 Environment=ANPR_SHM_DIR=/dev/shm/anpr
 Environment=PYTHONUNBUFFERED=1
 WorkingDirectory=/opt/anpr/app
+# "+" runs this one step as root: lets the dashboard read the board power monitor (INA3221),
+# which is root-only by default; /sys is recreated at every boot, so it is applied on each start
+ExecStartPre=+/bin/sh -c 'chmod 0444 /sys/bus/i2c/drivers/ina3221x/*/iio:device*/in_power*_input /sys/bus/i2c/drivers/ina3221x/*/iio:device*/in_current*_input /sys/bus/i2c/drivers/ina3221x/*/iio:device*/in_voltage*_input /sys/bus/i2c/drivers/ina3221x/*/iio:device*/rail_name_* 2>/dev/null || true'
 ExecStart=/opt/anpr/venv/bin/python -m anpr.web serve --host 0.0.0.0 --port 8080
 Restart=always
 RestartSec=2

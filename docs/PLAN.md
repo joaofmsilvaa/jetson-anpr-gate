@@ -169,8 +169,10 @@ exatamente assim na base de dados.
   - backend, modelos e tempos médios e p95 da última hora;
   - atualiza-se a cada 10 s sem recarregar a página.
 
-  O sensor de potência só é legível por root. O instalador acrescenta agora `/etc/tmpfiles.d/anpr.conf`
-  para o tornar legível.
+  O sensor de potência só é legível por root. Primeiro tentei uma regra em `/etc/tmpfiles.d`, mas não
+  teve efeito, provavelmente porque o caminho em `/sys` passa por ligações simbólicas (não confirmado).
+  Ficou um `ExecStartPre=+chmod 0444 …` na unit `anpr-web`: o `+` corre só esse passo como root e a
+  permissão é reposta a cada arranque, porque o `/sys` é recriado sempre que o Nano liga.
 - O teste de ponta a ponta com os modelos reais passou a esperar pelo primeiro sinal de vida do
   recognizer antes de escrever as imagens. Com o serviço instalado a partilhar a GPU, os modelos
   demoravam mais de 15 s a carregar e as imagens já eram "velhas", por isso não decidiam (comportamento
