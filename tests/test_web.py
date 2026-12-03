@@ -477,3 +477,43 @@ def test_power_mode_uses_sudo_nvpmodel(client, env, monkeypatch):
     Done.returncode = 1
     r = client.post("/system/power", data={"mode": "0", "csrf_token": token}, follow_redirects=True)
     assert b"could not be changed" in r.data
+
+
+# ---- stage 8: dataset export --------------------------------------------------------------------
+
+def test_dataset_page_and_export(client, env):
+    import csv as csv_mod
+    import io
+    import zipfile
+    _app, paths, conn = env
+    assert b"There is no training data yet" in client.get("/dataset").data
+    for i, (text, cc) in enumerate([("KOO990", "LT"), ("FM5463", "LV"), ("AB123", None), ("GONE1", "LT")]):
+        rel = "dataset/images/%06d_%s.jpg" % (i, text)
+        if text != "GONE1":
+            with open(os.path.join(paths.data, rel), "wb") as fh:
+                fh.write(b"\xff\xd8jpeg%d" % i)
+        repo.add_dataset_item(conn, rel, text, cc, None, None)
+    from anpr.models import manage
+    for name in ("v1-orig", "ocr-new"):  # one without MODEL.json, one installed by the tool
+        os.makedirs(os.path.join(paths.models, name))
+    manage.write_meta(os.path.join(paths.models, "ocr-new"),
+                      {"installed_at": 1.7e9, "source": "anpr-model.zip", "local_eval": {"after": {"plate_acc": 0.955}}})
+    os.symlink("ocr-new", os.path.join(paths.models, "current"))
+    html = client.get("/dataset").get_data(as_text=True)
+    assert "v1-orig" in html and "95.5%" in html and "anpr-model.zip" in html and "In use" in html
+    assert "Plates: 4" in html and "Lithuania (LT)" in html and "Not set" in html
+    token = csrf(client, "/dataset")
+    r = client.post("/dataset/export.zip", data={"csrf_token": token})
+    assert r.status_code == 200 and r.mimetype == "application/zip"
+    assert "attachment" in r.headers["Content-Disposition"]
+    zf = zipfile.ZipFile(io.BytesIO(r.get_data()))
+    rows = list(csv_mod.DictReader(io.StringIO(zf.read("labels.csv").decode())))
+    assert [(x["plate_text"], x["plate_region"]) for x in rows] == [("KOO990", "Lithuania"), ("FM5463", "Latvia"),
+                                                                    ("AB123", "Unknown")]
+    assert all(x["image_path"] in zf.namelist() for x in rows) and "README.txt" in zf.namelist()
+    r.close()
+    assert not [n for n in os.listdir(paths.data) if n.startswith(".export-")]  # temp file removed
+    audit = conn.execute("SELECT details_json FROM audit_log WHERE action = 'dataset_exported'").fetchone()
+    assert '"items": 3' in audit[0] and '"missing": 1' in audit[0]
+    op = operator_client(env)
+    assert op.get("/dataset").status_code == 403

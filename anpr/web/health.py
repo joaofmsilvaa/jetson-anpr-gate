@@ -82,7 +82,7 @@ def collect(conn, paths, settings, now=None):
             ds = [f for f in sysinfo.storage(paths, settings)["folders"] if f["name"] == "dataset"]
             if ds and ds[0]["bytes"] > settings["storage.dataset_warn_gb"] * 1024.0 ** 3:
                 out["disk"] = {"level": "warn", "text": t("health_dataset_big"),
-                               "detail": "dataset/ %.1f GB (warning above %s GB); export and clear it"
+                               "detail": "dataset/ %.1f GB (warning above %s GB); see the Dataset page"
                                          % (ds[0]["bytes"] / 1024.0 ** 3, settings["storage.dataset_warn_gb"])}
     except OSError as exc:
         out["disk"] = {"level": "bad", "text": t("health_offline"), "detail": str(exc)}

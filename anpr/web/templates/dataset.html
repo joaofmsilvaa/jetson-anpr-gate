@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% macro size_txt(b) %}{% if b >= 1073741824 %}{{ '%.2f' | format(b / 1073741824.0) }} GB{% elif b >= 1048576 %}{{ '%.0f' | format(b / 1048576.0) }} MB{% else %}{{ '%.0f' | format(b / 1024.0) }} kB{% endif %}{% endmacro %}
+{% block title %}{{ T.dataset_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.dataset_title }}</h1>
+<p class="muted">{{ T.dataset_intro }}</p>
+<div class="sysgrid">
+  <section class="panel">
+    <h2>{{ t('dataset_total', n=total) }}</h2>
+    {% if counts %}
+    <table class="compact">
+      <thead><tr><th>{{ T.dataset_country }}</th><th>{{ T.dataset_count }}</th></tr></thead>
+      <tbody>{% for c in counts %}<tr><td>{{ c.name }}{% if c.iso %} ({{ c.iso }}){% endif %}</td><td class="num">{{ c.n }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p>{{ T.dataset_empty }}</p>{% endif %}
+    <dl class="facts"><div><dt>{{ T.dataset_size }}</dt><dd>{{ size_txt(size) }}
+      {% if size > warn_gb * 1073741824 %}<span class="tag stop">{{ T.health_dataset_big }}</span>{% endif %}</dd></div></dl>
+    <form method="post" action="{{ url_for('dataset_export') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="actions"><button class="btn" type="submit" {% if not total %}disabled{% endif %}>{{ T.dataset_export }}</button></div>
+      <p class="hint">{{ T.dataset_export_help }}</p>
+    </form>
+  </section>
+  <section class="panel">
+    <h2>{{ T.dataset_how }}</h2>
+    <ol class="steps">
+      <li>{{ T.dataset_step1 }}</li>
+      <li>{{ T.dataset_step2 }}</li>
+      <li>{{ T.dataset_step3 }}<pre>cd /opt/anpr/app
+sudo /opt/anpr/venv/bin/python -m anpr.models install ~/anpr-model.zip</pre></li>
+      <li>{{ T.dataset_step4 }}<pre>sudo /opt/anpr/venv/bin/python -m anpr.models rollback</pre></li>
+    </ol>
+  </section>
+</div>
+<section class="recent" aria-labelledby="models-h">
+  <h2 id="models-h">{{ T.models_title }}</h2>
+  {% if versions %}
+  <div class="tablewrap"><table>
+    <thead><tr><th>{{ T.models_version }}</th><th>{{ T.models_state }}</th><th class="hide-sm">{{ T.models_installed }}</th><th class="hide-sm">{{ T.models_source }}</th><th>{{ T.models_local_acc }}</th></tr></thead>
+    <tbody>
+    {% for v in versions | reverse %}
+      <tr><td><code>{{ v.name }}</code></td>
+        <td>{% if v.active %}<span class="tag go">{{ T.models_active }}</span>{% elif v.previous %}{{ T.models_previous }}{% elif not v.complete %}<span class="tag stop">{{ T.models_incomplete }}</span>{% endif %}</td>
+        <td class="hide-sm num">{{ v.meta.installed_at | dt('%Y-%m-%d %H:%M') if v.meta.installed_at else '–' }}</td>
+        <td class="hide-sm">{{ v.meta.source or '–' }}</td>
+        <td class="num">{% if v.local_acc is not none %}{{ '%.1f' | format(v.local_acc * 100) }}%{% else %}–{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="panel">{{ T.models_none }}</p>{% endif %}
+</section>
+{% endblock %}

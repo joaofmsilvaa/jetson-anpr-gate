@@ -2,14 +2,21 @@
 
 Only role 'admin' may open them. Every change is written to the audit log.
 """
+import csv
+import io
 import json
+import os
 import re
 import subprocess
+import tempfile
+import time
+import zipfile
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, request, send_file, url_for
 from werkzeug.security import generate_password_hash
 
 from anpr.common import settings as settings_mod
+from anpr.inference.regions import ISO_REGION
 from anpr.storage import repo
 from anpr.web.strings import SETTING_GROUPS, SETTING_LABELS, t
 
@@ -45,6 +52,7 @@ def display_value(value):
 
 def register(app, h):
     admin = h.login_required(role="admin")
+    register_dataset(app, h)
 
     # ---- settings -----------------------------------------------------------------------------
     @app.route("/settings", methods=["GET", "POST"])
@@ -230,3 +238,79 @@ def register(app, h):
         else:
             flash(t("power_failed"), "error")
         return redirect(url_for("system"))
+
+
+EXPORT_README = """Training data exported from the ANPR gate dashboard.
+
+images/      plate crops as cut by the system (the same input the reading model sees)
+labels.csv   image_path, plate_text, plate_region  (fast-plate-ocr annotations format;
+             paths are relative to this file; plate_region uses the model's region names,
+             "Unknown" when no country was given)
+
+Use it with notebooks/finetune_ocr_colab.ipynb, then install the result on the Nano with:
+  sudo /opt/anpr/venv/bin/python -m anpr.models install <package.zip>   (run in /opt/anpr/app)
+"""
+
+
+def build_export(paths, rows, out_path):
+    """Write the dataset ZIP; returns (items written, items skipped because the image is missing)."""
+    written = skipped = 0
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(["image_path", "plate_text", "plate_region"])
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_STORED) as zf:  # JPEGs do not compress further
+        for r in rows:
+            src = os.path.join(paths.data, r["crop_path"])
+            if not os.path.exists(src):
+                skipped += 1
+                continue
+            name = "images/" + os.path.basename(src)
+            zf.write(src, name)
+            w.writerow([name, r["plate_text"], ISO_REGION.get(r["country"] or "", "Unknown")])
+            written += 1
+        zf.writestr("labels.csv", buf.getvalue())
+        zf.writestr("README.txt", EXPORT_README)
+    return written, skipped
+
+
+def register_dataset(app, h):
+    admin = h.login_required(role="admin")
+    paths = h.paths
+
+    @app.route("/dataset")
+    @admin
+    def dataset_page():
+        from anpr.models import manage
+        from anpr.web import sysinfo
+        conn = h.get_db()
+        counts = [{"iso": r["country"] or "", "name": ISO_REGION.get(r["country"] or "", t("dataset_no_country")),
+                   "n": r["n"]} for r in repo.dataset_counts(conn)]
+        size, _files = sysinfo.dir_size(paths.dataset)
+        versions = manage.list_versions(paths.models)
+        for v in versions:
+            v["local_acc"] = ((v["meta"].get("local_eval") or {}).get("after") or {}).get("plate_acc")
+        return render_template("dataset.html", counts=counts, total=sum(c["n"] for c in counts), size=size,
+                               versions=versions,
+                               warn_gb=h.settings()["storage.dataset_warn_gb"])
+
+    @app.route("/dataset/export.zip", methods=["POST"])
+    @admin
+    def dataset_export():
+        rows = repo.dataset_rows(h.get_db())
+        if not rows:
+            flash(t("dataset_empty"), "error")
+            return redirect(url_for("dataset_page"))
+        fd, tmp = tempfile.mkstemp(prefix=".export-", suffix=".zip", dir=paths.data)
+        os.close(fd)
+        try:
+            written, skipped = build_export(paths, rows, tmp)
+        except Exception:
+            os.remove(tmp)
+            raise
+        h.audit("dataset_exported", items=written, missing=skipped)
+        # open, then unlink: the open file stays readable and nothing is left on the card,
+        # even if the download is interrupted
+        fh = open(tmp, "rb")
+        os.remove(tmp)
+        return send_file(fh, mimetype="application/zip", as_attachment=True,
+                         download_name="anpr-dataset-%s.zip" % time.strftime("%Y%m%d-%H%M"), max_age=0)

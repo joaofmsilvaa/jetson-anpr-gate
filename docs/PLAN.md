@@ -11,8 +11,8 @@ Estado atualizado a cada etapa.
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | feito |
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | feito (instalado e testado com matrículas reais) |
 | 6 | Revisão, Testar imagem, Eventos, Estado do sistema | feito (instalado) |
-| 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | código feito; falta correr `sudo deploy/setup_jetson.sh` |
-| 8 | Dataset, notebook Colab, instalação de modelos | — |
+| 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | feito (instalado) |
+| 8 | Dataset, notebook Colab, instalação de modelos | código feito; falta instalar e correr o notebook uma vez no Colab |
 | 9 | `setup_jetson.sh`, `jetson_selftest.sh`, `INSTALL.md` | — |
 
 ## Estrutura do pacote
@@ -223,3 +223,51 @@ exatamente assim na base de dados.
   errado e foram atualizados.
 - O teste `test_service_survives_missing_camera` passou a correr 1,5 s em vez de 0,6 s. Com o Nano
   carregado só conseguia 2 das 3 tentativas esperadas.
+
+## Etapa 8: notas
+
+- **Página Dataset (admin):** mostra quantas matrículas corrigidas há por país e o espaço que ocupam,
+  e tem um botão para descarregar um ZIP com `images/` e `labels.csv`. O CSV tem as colunas
+  `image_path, plate_text, plate_region`, que é o formato do `fast-plate-ocr`. A região usa os nomes
+  do modelo (por exemplo `Lithuania`) ou `Unknown` quando não há país. Os 66 nomes da configuração do
+  modelo coincidem com `anpr/inference/regions.py`. O ZIP é feito num ficheiro temporário que é
+  apagado logo que é aberto, por isso nada fica no cartão. A página lista também as versões de
+  modelos instaladas.
+- **Notebook `notebooks/finetune_ocr_colab.ipynb`** (Colab com GPU, `fast-plate-ocr[train]==1.1.0`):
+  1. carrega o ZIP e divide treino e validação por matrícula, para a mesma matrícula nunca estar nos
+     dois;
+  2. verifica os dados com `validate-dataset`;
+  3. mede o modelo publicado na nossa validação (`valid`);
+  4. afina-o a partir dos pesos `cct_s_v2_global.keras` publicados (`train --weights-path`);
+  5. volta a medir;
+  6. exporta para ONNX (formato por defeito: uint8, canais no fim) e confirma a precisão do ONNX
+     exportado, descodificado como no Nano;
+  7. junta tudo num `anpr-model.zip` com um `results.json` (precisão antes e depois).
+
+  `EXTRA_TRAIN_CSV` permite misturar um dataset público, só no treino, para o modelo não esquecer
+  outros países. `QUICK_TEST = True` faz uma volta curta para provar o caminho completo. **Não pude
+  correr o notebook** (não há Colab neste ambiente). As funções auxiliares foram testadas aqui. Os
+  comandos e opções seguem a documentação do fast-plate-ocr 1.1.0, e o notebook lê o `train --help`
+  para a opção de learning rate, cujo nome não está documentado.
+- **`python -m anpr.models`** (`list`, `evaluate`, `install`, `activate`, `rollback`). O `install`:
+  1. confirma que o pacote tem exatamente um ONNX e uma configuração de matrícula igual à instalada;
+  2. valida o ONNX: entrada N×64×128×3, saídas `plate` 10×37 e `region` 66, só operadores do modelo
+     original, sem `Reshape allowzero`;
+  3. prepara-o como na etapa 2: entrada uint8 → float e opset → 13. O resultado é igual, byte a
+     byte, ao modelo preparado à mão;
+  4. mede a precisão do modelo atual e do novo nas matrículas do Nano e recusa um modelo mais de 2
+     pontos pior (salvo com `--force`);
+  5. pede confirmação;
+  6. cria uma pasta de versão nova com o detetor atual e o OCR novo;
+  7. para o `anpr-recognizer` e gera o motor TensorRT;
+  8. testa a versão com TensorRT numa foto;
+  9. muda o link `current`; a versão antiga fica como `previous`;
+  10. volta sempre a arrancar o recognizer e confirma que ele carregou com TensorRT;
+  11. regista a operação na auditoria.
+
+  Testado aqui de ponta a ponta, sem serviços (`--no-service`), com o modelo publicado embrulhado
+  num pacote: 3 min 38 s, leitura `5AU5341` com TensorRT.
+- `deploy/setup_jetson.sh` deixou de repor o link `current` quando já há outra versão ativa. Antes,
+  voltar a instalar o código desfazia um modelo afinado.
+- `tools/onnx_wire.py` passou para `anpr/common/onnx_wire.py`. Em `tools/` ficou um wrapper com os
+  mesmos comandos.

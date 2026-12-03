@@ -88,7 +88,13 @@ if [ "$need_build" = 1 ]; then
     DET_SIZES=512 "$APP/tools/build_engines.sh" "$mdir" "$mdir"
     chown anpr:anpr "$mdir"/*.engine*
 fi
-ln -sfn "$MODEL_VERSION" "$DATA/models/current.tmp" && mv -T "$DATA/models/current.tmp" "$DATA/models/current"
+# keep a version installed later with `python -m anpr.models install` (a fine-tuned OCR model);
+# set the link only on the first install or if it points at nothing
+if [ -d "$DATA/models/current" ] && [ "$(readlink "$DATA/models/current")" != "$MODEL_VERSION" ]; then
+    echo "keeping the active model version (switch with: python -m anpr.models activate $MODEL_VERSION)"
+else
+    ln -sfn "$MODEL_VERSION" "$DATA/models/current.tmp" && mv -T "$DATA/models/current.tmp" "$DATA/models/current"
+fi
 echo "models: $(readlink "$DATA/models/current")"
 
 step "4/5 journald limit and systemd services"

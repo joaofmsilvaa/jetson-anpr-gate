@@ -266,3 +266,10 @@ td.details { font-size: .85rem; }
 .kv { display: inline-block; margin-right: .75rem; }
 .kv .k { color: var(--ink-soft); }
 .power-form { margin-top: 1rem; }
+
+/* ---- stage 8: dataset ----------------------------------------------------------------------- */
+.steps { padding-left: 1.25rem; margin: 0; }
+.steps li { margin: 0 0 .6rem; }
+.steps pre { margin: .35rem 0 0; padding: .5rem .65rem; background: #1c2733; color: #e8ebed; border-radius: 4px;
+  font-size: .82rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sysgrid > * { min-width: 0; }  /* let long content wrap instead of widening the grid */

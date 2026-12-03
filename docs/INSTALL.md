@@ -74,14 +74,46 @@ reconhecimento parar, a cancela fica a 0.
 usar é preciso parar a captura, com `sudo systemctl stop anpr-capture`, e no fim voltar a arrancá-la
 com `sudo systemctl start anpr-capture`.
 
-## 5. Onde ficam os dados
+## 5. Melhorar o modelo de leitura
+
+As matrículas corrigidas na página **Review** ficam guardadas como dados de treino. A página
+**Dataset** (só para administradores) mostra quantas há por país e tem o botão para as descarregar
+num ZIP.
+
+1. Descarregar o ZIP na página **Dataset**.
+2. Abrir `notebooks/finetune_ocr_colab.ipynb` no Google Colab, escolher uma GPU
+   (*Runtime → Change runtime type*), carregar o ZIP e correr todas as células. No fim o Colab
+   descarrega `anpr-model.zip`.
+3. Copiar `anpr-model.zip` para o Nano e instalar:
+
+   ```bash
+   cd /opt/anpr/app
+   sudo /opt/anpr/venv/bin/python -m anpr.models install ~/anpr-model.zip
+   ```
+
+   A ferramenta confirma que o modelo é compatível e mostra a precisão do modelo atual e do novo
+   nas matrículas guardadas no Nano. Depois pede confirmação, gera o motor TensorRT e testa o
+   modelo antes de o pôr em uso. Enquanto isto corre, a cancela fica a 0 durante cerca de 4
+   minutos.
+4. Para voltar ao modelo anterior:
+
+   ```bash
+   cd /opt/anpr/app
+   sudo /opt/anpr/venv/bin/python -m anpr.models rollback
+   ```
+
+`sudo /opt/anpr/venv/bin/python -m anpr.models list` mostra as versões instaladas. A versão em uso
+fica marcada com `*`.
+
+## 6. Onde ficam os dados
 
 | Pasta | Conteúdo |
 |---|---|
 | `/var/lib/anpr/anpr.db` | base de dados: matrículas, eventos, falhas, utilizadores, definições |
 | `/var/lib/anpr/events/` | recorte da matrícula de cada decisão |
 | `/var/lib/anpr/failed/` | imagens que falharam, guardadas para revisão |
-| `/var/lib/anpr/models/` | modelos instalados; `current` aponta para os que estão em uso |
+| `/var/lib/anpr/models/` | versões de modelos; `current` aponta para a que está em uso e `previous` para a anterior |
+| `/var/lib/anpr/dataset/` | matrículas corrigidas na revisão (dados de treino; nunca são apagadas automaticamente) |
 | `/dev/shm/anpr/` | imagem ao vivo e estado da captura (apaga-se ao desligar) |
 
 Para fazer uma cópia de segurança da base de dados com os serviços a correr:

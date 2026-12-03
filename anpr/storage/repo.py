@@ -336,3 +336,15 @@ def list_audit(conn, action=None, user_id=None, limit=50, offset=0):
 
 def audit_actions(conn):
     return [r[0] for r in conn.execute("SELECT DISTINCT action FROM audit_log ORDER BY action")]
+
+
+# ---- dataset (admin) ---------------------------------------------------------------------------
+
+def dataset_counts(conn):
+    """[(country or None, count)] most frequent first."""
+    return conn.execute("SELECT country, COUNT(*) AS n FROM dataset_items GROUP BY country"
+                        " ORDER BY n DESC, country").fetchall()
+
+
+def dataset_rows(conn):
+    return conn.execute("SELECT * FROM dataset_items ORDER BY id").fetchall()
