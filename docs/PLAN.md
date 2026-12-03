@@ -9,7 +9,7 @@ Estado atualizado a cada etapa.
 | 2 | Inferência: TensorRT + CPU, `tools/read_image.py` | feito; ponto de controlo OK (KOO990 LT, conf 1,00, foto de telemóvel) |
 | 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | feito (gravações: sessões 1 e 1_1080) |
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | feito |
-| 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | código feito; falta correr `sudo deploy/setup_jetson.sh` |
+| 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | feito (instalado e testado com matrículas reais) |
 | 6 | Revisão, Testar imagem, Eventos, Estado do sistema | — |
 | 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | — |
 | 8 | Dataset, notebook Colab, instalação de modelos | — |
