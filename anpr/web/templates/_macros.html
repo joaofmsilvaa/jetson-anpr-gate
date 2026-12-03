@@ -1,0 +1,6 @@
+{% macro plate(text, cc='', big=false) -%}
+<span class="plate{{ ' big' if big }}"><span class="cc">{{ cc or ' ' }}</span><span class="tx">{{ text }}</span></span>
+{%- endmacro %}
+{% macro status_tag(status) -%}
+{% if status == 'allowed' %}<span class="tag go">{{ T.status_allowed }}</span>{% else %}<span class="tag stop">{{ T.status_blocked }}</span>{% endif %}
+{%- endmacro %}

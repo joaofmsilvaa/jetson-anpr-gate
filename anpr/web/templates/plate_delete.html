@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate, status_tag with context %}
+{% block title %}{{ t('plate_delete_title', plate=row.plate_text) }}{% endblock %}
+{% block content %}
+<div class="panel narrow">
+  <h1>{{ t('plate_delete_title', plate=row.plate_text) }}</h1>
+  <p>{{ plate(row.plate_text, row.country, big=true) }} {{ status_tag(row.status) }}</p>
+  <p>{{ T.plate_delete_text }}</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="actions">
+      <button class="btn danger" type="submit">{{ T.plate_delete_confirm }}</button>
+      <a class="btn secondary" href="{{ url_for('plates_list') }}" autofocus>{{ T.cancel }}</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -9,7 +9,7 @@ Estado atualizado a cada etapa.
 | 2 | Inferência: TensorRT + CPU, `tools/read_image.py` | feito; ponto de controlo OK (KOO990 LT, conf 1,00, foto de telemóvel) |
 | 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | feito (gravações: sessões 1 e 1_1080) |
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | feito |
-| 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | — |
+| 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | código feito; falta correr `sudo deploy/setup_jetson.sh` |
 | 6 | Revisão, Testar imagem, Eventos, Estado do sistema | — |
 | 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | — |
 | 8 | Dataset, notebook Colab, instalação de modelos | — |
@@ -113,3 +113,32 @@ exatamente assim na base de dados.
 - Limitação conhecida: em repouso a captura grava 0,5 fps (uma imagem a cada 2 s), mais do que a lacuna de
   1,5 s da passagem; um carro parado sem movimento nunca junta 3 leituras na mesma passagem. Não afeta a
   demonstração (mostrar o telemóvel gera movimento → 5 fps). A rever se for preciso apanhar carros parados.
+
+## Etapa 5: notas
+
+- Dashboard em Flask 2.0.3 + waitress 2.0.0 (versões fixas em `requirements.txt`; últimas com Python 3.6).
+  Páginas: login, mudar palavra-passe, Ao vivo, Matrículas (lista com pesquisa e filtro, adicionar,
+  editar, apagar com confirmação). Todos os textos estão em `anpr/web/strings.py`.
+- Segurança:
+  - palavras-passe com PBKDF2 do werkzeug (cerca de 0,25 s por login no Nano);
+  - cookie de sessão assinado, HttpOnly e SameSite=Lax; token CSRF em todos os POST;
+  - bloqueio de 60 s depois de 5 logins falhados;
+  - redirecionamento depois do login só para caminhos locais;
+  - todas as alterações ficam no `audit_log`.
+- `/media/` serve apenas a pasta `events/`. Um teste encontrou uma falha: `events/../anpr.db` servia a
+  base de dados. Foi corrigida e o teste ficou.
+- "Ao vivo": polling de `/api/live` a cada 1 s. O 0/1 aparece em grande, com cor, palavra e o desenho
+  da cancela, e nunca só com cor.
+  - Uma recusa aparece a vermelho durante 5 s.
+  - Se o recognizer não dá sinal de vida há 20 s, o estado da cancela mostra-se como desconhecido
+    (fica a 0).
+  - Indicadores de câmara, reconhecimento, disco e temperatura (aviso a 75 °C, crítico a 85 °C).
+  - Uma matrícula que não está na lista tem o botão "Add to list", que abre o formulário já preenchido.
+- O serviço web só avisa o watchdog do systemd depois de um pedido bem-sucedido ao próprio
+  `/healthz`. Assim, um servidor bloqueado é reiniciado.
+- `deploy/setup_jetson.sh` é idempotente e instala tudo: código em `/opt/anpr`, dados em
+  `/var/lib/anpr`, modelos com versão e link `current`, journald limitado, três units, primeiro
+  administrador. Guia em `docs/INSTALL.md`.
+- Ficam para a etapa 6: as páginas Eventos, Falhas, Testar imagem, Definições, Utilizadores e Sistema.
+  Os papéis já existem na base de dados; para já, operador e administrador veem as mesmas páginas,
+  como prevê a tabela do design.

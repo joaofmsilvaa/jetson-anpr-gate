@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ T.live_title }}{% endblock %}
+{% block content %}
+<h1 class="hide-sm">{{ T.live_title }}</h1>
+<div class="live">
+  <section class="gate" id="gate" data-state="closed" aria-labelledby="gate-word">
+    <div class="gate-head" aria-live="polite">
+      <div class="gate-digit" id="gate-digit" role="img" aria-label="{{ T.gate_signal }} 0">0</div>
+      <div>
+        <p class="gate-word" id="gate-word">{{ T.gate_closed }}</p>
+        <p class="gate-sub" id="gate-sub">{{ T.gate_waiting }}</p>
+      </div>
+    </div>
+    <div class="barrier" aria-hidden="true"><span class="barrier-post"></span><span class="barrier-arm"></span></div>
+    <p class="gate-alert" id="gate-alert" role="alert" hidden>{{ T.gate_unknown_state }}</p>
+    <dl class="gate-detail" id="gate-detail" hidden>
+      <div><dt>{{ T.live_plate }}</dt><dd id="d-plate"></dd></div>
+      <div><dt>{{ T.live_reason }}</dt><dd id="d-reason"></dd></div>
+      <div><dt>{{ T.live_country }}</dt><dd id="d-country"></dd></div>
+      <div><dt>{{ T.live_confidence }}</dt><dd id="d-conf"></dd></div>
+      <div><dt>{{ T.live_time }}</dt><dd id="d-time"></dd></div>
+      <div><dt>{{ T.col_photo }}</dt><dd id="d-crop"></dd></div>
+      <div id="d-add-wrap" hidden><dt>&nbsp;</dt><dd><a class="btn small secondary" id="d-add" href="#">{{ T.live_add_plate }}</a></dd></div>
+    </dl>
+  </section>
+
+  <div class="side">
+    <section class="panel" aria-labelledby="cam-h">
+      <h2 id="cam-h">{{ T.live_camera }}</h2>
+      <img class="preview" id="preview" alt="{{ T.live_preview_alt }}" hidden>
+      <div class="preview-empty" id="preview-empty">{{ T.live_no_preview }}</div>
+    </section>
+    <section class="panel" aria-labelledby="health-h">
+      <h2 id="health-h">{{ T.health_title }}</h2>
+      <ul class="health" id="health">
+        {% for key, label in [('camera', T.health_camera), ('recognition', T.health_recognition), ('disk', T.health_disk), ('temp', T.health_temp)] %}
+        <li id="h-{{ key }}" class="warn"><span class="lvl" aria-hidden="true">?</span><span>{{ label }}</span><span><span class="txt">&hellip;</span><span class="detail"></span></span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+
+<section class="recent" aria-labelledby="recent-h">
+  <h2 id="recent-h">{{ T.live_recent }}</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>{{ T.col_time }}</th><th>{{ T.col_plate }}</th><th>{{ T.col_result }}</th><th>{{ T.col_signal }}</th><th class="hide-sm">{{ T.col_photo }}</th></tr></thead>
+      <tbody id="events"><tr><td colspan="5" class="muted">{{ T.live_no_events }}</td></tr></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+window.ANPR = {
+  api: "{{ url_for('api_live') }}",
+  preview: "{{ url_for('preview') }}",
+  newPlate: "{{ url_for('plate_new') }}",
+  t: {{ {
+    'open': T.gate_open, 'closed': T.gate_closed, 'refused': T.gate_refused, 'waiting': T.gate_waiting,
+    'signal': T.gate_signal, 'none': T.live_no_events, 'unknown': T.gate_closed
+  } | tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='live.js') }}"></script>
+{% endblock %}

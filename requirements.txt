@@ -1,0 +1,12 @@
+# Runtime dependencies for Python 3.6 (JetPack 4.6). numpy, cv2 and tensorrt come from
+# JetPack (venv created with --system-site-packages). onnxruntime-gpu 1.11.0 (cp36 aarch64)
+# is installed from NVIDIA's wheel by deploy/install.sh (see docs/ENVIRONMENT.md).
+flask==2.0.3
+werkzeug==2.0.3
+jinja2==3.0.3
+itsdangerous==2.0.1
+markupsafe==2.0.1
+click==8.0.4
+waitress==2.0.0
+protobuf==3.19.6
+flatbuffers==1.12

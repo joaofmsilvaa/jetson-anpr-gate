@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate, status_tag with context %}
+{% block title %}{{ T.plates_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.plates_title }}</h1>
+<form class="toolbar" method="get" role="search" id="plate-search">
+  <div class="grow">
+    <label for="q">{{ T.plates_search }} <span class="hint">{{ T.plates_search_hint }}</span></label>
+    <input id="q" name="q" type="search" value="{{ q }}" autocomplete="off">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  </div>
+  <nav class="segmented" aria-label="{{ T.col_status }}">
+    {% for value, label in [('', T.plates_filter_all), ('allowed', T.plates_filter_allowed), ('blocked', T.plates_filter_blocked)] %}
+    <a href="{{ url_for('plates_list', q=q or None, status=value or None) }}" {% if status == value %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <a class="btn" href="{{ url_for('plate_new') }}">{{ T.plates_add }}</a>
+</form>
+
+<p class="muted" aria-live="polite">{{ t('plates_count', n=total) }}</p>
+{% if rows %}
+<div class="tablewrap">
+  <table>
+    <thead><tr><th>{{ T.col_plate }}</th><th>{{ T.col_status }}</th><th>{{ T.col_owner }}</th><th class="hide-sm">{{ T.col_notes }}</th><th>{{ T.col_actions }}</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ plate(r.plate_text, r.country) }}</td>
+        <td>{{ status_tag(r.status) }}</td>
+        <td>{{ r.owner_name or '' }}</td>
+        <td class="hide-sm">{{ r.notes or '' }}</td>
+        <td>
+          <a class="btn small secondary" href="{{ url_for('plate_edit', plate_id=r.id) }}">{{ T.edit }}<span class="skip"> {{ r.plate_text }}</span></a>
+          <a class="btn small secondary" href="{{ url_for('plate_delete', plate_id=r.id) }}">{{ T.delete }}<span class="skip"> {{ r.plate_text }}</span></a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a class="btn small secondary" href="{{ url_for('plates_list', q=q or None, status=status or None, page=page-1) }}">Previous</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small secondary" href="{{ url_for('plates_list', q=q or None, status=status or None, page=page+1) }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="panel">{{ T.plates_empty }}</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+/* instant search: submit 300 ms after typing stops, keep focus and caret */
+(function () {
+  var q = document.getElementById("q"), timer;
+  if (!q) return;
+  if (q.value) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+  q.addEventListener("input", function () {
+    clearTimeout(timer);
+    timer = setTimeout(function () { document.getElementById("plate-search").submit(); }, 300);
+  });
+})();
+</script>
+{% endblock %}

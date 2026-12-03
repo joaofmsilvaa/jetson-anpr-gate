@@ -132,3 +132,71 @@ class DbSettingsStore(object):
     def snapshot(self):
         version = settings_version(self.conn)
         return version, settings_mod.merged(settings_overrides(self.conn))
+
+
+# ---- users -------------------------------------------------------------------------------
+
+def create_user(conn, username, password_hash, role, must_change_password=False):
+    cur = conn.execute(
+        "INSERT INTO users (username, password_hash, role, active, must_change_password, created_at)"
+        " VALUES (?, ?, ?, 1, ?, ?)", (username, password_hash, role, int(bool(must_change_password)), _now()))
+    return cur.lastrowid
+
+
+def get_user(conn, user_id):
+    return conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def get_user_by_name(conn, username):
+    return conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+
+
+def set_password(conn, user_id, password_hash, must_change=False):
+    conn.execute("UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?",
+                 (password_hash, int(bool(must_change)), user_id))
+
+
+def touch_login(conn, user_id):
+    conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (_now(), user_id))
+
+
+# ---- plates (dashboard) ------------------------------------------------------------------------
+
+def list_plates(conn, query="", status=None, limit=50, offset=0):
+    where, args = [], []
+    if query:
+        where.append("(plate_text LIKE ? OR owner_name LIKE ? OR notes LIKE ?)")
+        like = "%" + query.replace("%", "").replace("_", "") + "%"
+        args += [like, like, like]
+    if status in ("allowed", "blocked"):
+        where.append("status = ?")
+        args.append(status)
+    sql_where = (" WHERE " + " AND ".join(where)) if where else ""
+    total = conn.execute("SELECT COUNT(*) FROM plates" + sql_where, args).fetchone()[0]
+    rows = conn.execute("SELECT * FROM plates" + sql_where + " ORDER BY plate_text LIMIT ? OFFSET ?",
+                        args + [limit, offset]).fetchall()
+    return rows, total
+
+
+def get_plate(conn, plate_id):
+    return conn.execute("SELECT * FROM plates WHERE id = ?", (plate_id,)).fetchone()
+
+
+def update_plate(conn, plate_id, text, status, country=None, owner_name=None, notes=None):
+    conn.execute("UPDATE plates SET plate_text = ?, status = ?, country = ?, owner_name = ?, notes = ?,"
+                 " updated_at = ? WHERE id = ?", (text, status, country, owner_name, notes, _now(), plate_id))
+
+
+def delete_plate(conn, plate_id):
+    conn.execute("DELETE FROM plates WHERE id = ?", (plate_id,))
+
+
+def get_event(conn, event_id):
+    return conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+
+
+# ---- audit -------------------------------------------------------------------------------------
+
+def audit(conn, user_id, action, details=None):
+    conn.execute("INSERT INTO audit_log (ts, user_id, action, details_json) VALUES (?, ?, ?, ?)",
+                 (_now(), user_id, action, json.dumps(details or {}, sort_keys=True)))

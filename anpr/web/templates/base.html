@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ T.app_name }}{% endblock %} &ndash; {{ T.app_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+</head>
+<body>
+<a class="skip" href="#content">{{ T.skip_to_content }}</a>
+<header class="topbar">
+  <span class="brand"><span class="brand-mark" aria-hidden="true"></span>{{ T.app_name }}</span>
+  {% if user %}
+  <nav aria-label="Main">
+    <ul class="nav">
+      {% set ep = request.endpoint or '' %}
+      <li><a href="{{ url_for('live') }}" {% if ep == 'live' %}aria-current="page"{% endif %}>{{ T.nav_live }}</a></li>
+      <li><a href="{{ url_for('plates_list') }}" {% if ep.startswith('plate') %}aria-current="page"{% endif %}>{{ T.nav_plates }}</a></li>
+    </ul>
+  </nav>
+  <div class="who">
+    <span>{{ user.username }} <span class="muted">({{ user.role }})</span></span>
+    <a href="{{ url_for('password') }}">{{ T.nav_password }}</a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="linkbtn" type="submit">{{ T.nav_logout }}</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+<main id="content">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<p class="flash {{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{{ msg }}</p>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

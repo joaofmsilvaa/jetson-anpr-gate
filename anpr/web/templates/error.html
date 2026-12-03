@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ T.error_title }}{% endblock %}
+{% block content %}
+<div class="panel narrow">
+  <h1>{{ T.error_title }}</h1>
+  <p>{{ message }}</p>
+  <div class="actions"><a class="btn secondary" href="{{ url_for('live') }}">{{ T.nav_live }}</a></div>
+</div>
+{% endblock %}

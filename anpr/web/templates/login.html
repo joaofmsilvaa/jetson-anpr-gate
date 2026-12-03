@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ T.login_title }}{% endblock %}
+{% block content %}
+<div class="panel narrow">
+  <h1>{{ T.login_title }}</h1>
+  <form method="post" action="{{ url_for('login', next=request.args.get('next')) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="username">{{ T.login_username }}</label>
+    <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" autocapitalize="none" required autofocus>
+    <label for="password">{{ T.login_password }}</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <div class="actions"><button class="btn" type="submit">{{ T.login_submit }}</button></div>
+  </form>
+</div>
+{% endblock %}
