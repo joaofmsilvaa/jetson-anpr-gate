@@ -515,5 +515,10 @@ def test_dataset_page_and_export(client, env):
     assert not [n for n in os.listdir(paths.data) if n.startswith(".export-")]  # temp file removed
     audit = conn.execute("SELECT details_json FROM audit_log WHERE action = 'dataset_exported'").fetchone()
     assert '"items": 3' in audit[0] and '"missing": 1' in audit[0]
+    nb = client.get("/dataset/notebook.ipynb")
+    assert nb.status_code == 200 and "attachment" in nb.headers["Content-Disposition"]
+    assert __import__("json").loads(nb.get_data(as_text=True))["nbformat"] == 4
+    nb.close()
     op = operator_client(env)
     assert op.get("/dataset").status_code == 403
+    assert op.get("/dataset/notebook.ipynb").status_code == 403

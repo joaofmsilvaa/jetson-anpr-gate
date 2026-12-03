@@ -315,7 +315,9 @@ T = {
     "dataset_export_help": "The ZIP has the plate images and labels.csv in the format the training notebook expects.",
     "dataset_how": "How to improve the reading model",
     "dataset_step1": "Download the training data.",
-    "dataset_step2": "Open notebooks/finetune_ocr_colab.ipynb in Google Colab (with a GPU), upload the ZIP and run all cells.",
+    "dataset_step2": "Download the training notebook. In Google Colab choose File, Upload notebook, then Runtime, "
+                     "Change runtime type, T4 GPU. Run all cells and choose the ZIP when asked.",
+    "dataset_notebook": "Download notebook",
     "dataset_step3": "Copy the result ZIP to the Nano and install it in a terminal:",
     "dataset_step4": "If the new model is worse, go back to the previous one:",
     "models_title": "Installed models",

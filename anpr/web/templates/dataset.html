@@ -25,7 +25,8 @@
     <h2>{{ T.dataset_how }}</h2>
     <ol class="steps">
       <li>{{ T.dataset_step1 }}</li>
-      <li>{{ T.dataset_step2 }}</li>
+      <li>{{ T.dataset_step2 }}
+        <div class="actions"><a class="btn secondary" href="{{ url_for('dataset_notebook') }}" download>{{ T.dataset_notebook }}</a></div></li>
       <li>{{ T.dataset_step3 }}<pre>cd /opt/anpr/app
 sudo /opt/anpr/venv/bin/python -m anpr.models install ~/anpr-model.zip</pre></li>
       <li>{{ T.dataset_step4 }}<pre>sudo /opt/anpr/venv/bin/python -m anpr.models rollback</pre></li>

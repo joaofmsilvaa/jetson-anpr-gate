@@ -252,6 +252,10 @@ Use it with notebooks/finetune_ocr_colab.ipynb, then install the result on the N
 """
 
 
+NOTEBOOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "notebooks",
+                        "finetune_ocr_colab.ipynb")
+
+
 def build_export(paths, rows, out_path):
     """Write the dataset ZIP; returns (items written, items skipped because the image is missing)."""
     written = skipped = 0
@@ -292,6 +296,12 @@ def register_dataset(app, h):
         return render_template("dataset.html", counts=counts, total=sum(c["n"] for c in counts), size=size,
                                versions=versions,
                                warn_gb=h.settings()["storage.dataset_warn_gb"])
+
+    @app.route("/dataset/notebook.ipynb")
+    @admin
+    def dataset_notebook():
+        return send_file(NOTEBOOK, mimetype="application/x-ipynb+json", as_attachment=True,
+                         download_name=os.path.basename(NOTEBOOK), max_age=0)
 
     @app.route("/dataset/export.zip", methods=["POST"])
     @admin

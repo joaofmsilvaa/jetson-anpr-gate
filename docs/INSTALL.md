@@ -81,9 +81,11 @@ As matrículas corrigidas na página **Review** ficam guardadas como dados de tr
 num ZIP.
 
 1. Descarregar o ZIP na página **Dataset**.
-2. Abrir `notebooks/finetune_ocr_colab.ipynb` no Google Colab, escolher uma GPU
-   (*Runtime → Change runtime type*), carregar o ZIP e correr todas as células. No fim o Colab
-   descarrega `anpr-model.zip`.
+2. Na mesma página, carregar em **Download notebook**. Em https://colab.research.google.com escolher
+   *File → Upload notebook* e o ficheiro descarregado; depois *Runtime → Change runtime type → T4
+   GPU* e *Runtime → Run all*. Quando o notebook pedir, escolher o ZIP do passo 1. No fim o Colab
+   descarrega `anpr-model.zip`. Para um primeiro teste rápido (cerca de 5 minutos), pôr
+   `QUICK_TEST = True` na secção 2 do notebook.
 3. Copiar `anpr-model.zip` para o Nano e instalar:
 
    ```bash
