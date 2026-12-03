@@ -77,10 +77,6 @@ gate stays at 0 while anything is wrong.
 <td><img src="docs/images/system.png" alt="System status page"><br><sub>System status</sub></td>
 <td><img src="docs/images/settings.png" alt="Settings page"><br><sub>Settings (top of the page)</sub></td>
 </tr>
-<tr>
-<td><img src="docs/images/dataset.png" alt="Dataset page"><br><sub>Dataset and models</sub></td>
-<td align="center"><img src="docs/images/live-mobile.png" alt="Live page on a phone" width="220"><br><sub>Live page on a phone</sub></td>
-</tr>
 </table>
 
 The screenshots use demonstration data.
