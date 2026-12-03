@@ -9,7 +9,8 @@
 #      pinned pip packages, ONNX Runtime wheel from NVIDIA (sha256 checked)
 #   3. data folders under /var/lib/anpr; models under /var/lib/anpr/models/<version> + `current` link;
 #      TensorRT engines copied from models/engines/ if they were built on this Nano, otherwise built (~15 min)
-#   4. journald size limit; systemd units installed, enabled and (re)started
+#   4. journald size limit; power sensor readable by the dashboard; systemd units installed,
+#      enabled and (re)started
 #   5. first administrator account, if there is none (asks for a password)
 set -euo pipefail
 
@@ -97,6 +98,8 @@ SystemMaxUse=200M
 MaxRetentionSec=1month
 EOF
 systemctl restart systemd-journald
+install -m 0644 "$APP/deploy/tmpfiles/anpr.conf" /etc/tmpfiles.d/anpr.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/anpr.conf || echo "warning: power sensor permissions not applied"
 for s in $SERVICES; do install -m 0644 "$APP/deploy/systemd/$s.service" /etc/systemd/system/; done
 systemctl daemon-reload
 systemctl enable $SERVICES >/dev/null

@@ -41,8 +41,31 @@ def set_event_thumb(conn, event_id, thumb_path):
     conn.execute("UPDATE events SET thumb_path = ? WHERE id = ?", (thumb_path, event_id))
 
 
-def recent_events(conn, limit=10):
+def recent_events(conn, limit=10, source=None):
+    if source:
+        return conn.execute("SELECT * FROM events WHERE source = ? ORDER BY ts DESC, id DESC LIMIT ?",
+                            (source, limit)).fetchall()
     return conn.execute("SELECT * FROM events ORDER BY ts DESC, id DESC LIMIT ?", (limit,)).fetchall()
+
+
+def list_events(conn, ts_from=None, ts_to=None, plate=None, decision=None, source=None, limit=50, offset=0):
+    """Filtered, newest first. plate matches anywhere in the text. Returns (rows, total)."""
+    where, args = [], []
+    if ts_from is not None:
+        where.append("ts >= ?"); args.append(ts_from)
+    if ts_to is not None:
+        where.append("ts < ?"); args.append(ts_to)
+    if plate:
+        where.append("plate_text LIKE ?"); args.append("%" + plate.replace("%", "").replace("_", "") + "%")
+    if decision in (0, 1):
+        where.append("decision = ?"); args.append(decision)
+    if source in ("camera", "test"):
+        where.append("source = ?"); args.append(source)
+    w = (" WHERE " + " AND ".join(where)) if where else ""
+    total = conn.execute("SELECT COUNT(*) FROM events" + w, args).fetchone()[0]
+    rows = conn.execute("SELECT * FROM events" + w + " ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?",
+                        args + [limit, offset]).fetchall()
+    return rows, total
 
 
 def insert_failure(conn, ts, reason, image_path, crop_path, meta, best_guess, guess_country):
@@ -200,3 +223,63 @@ def get_event(conn, event_id):
 def audit(conn, user_id, action, details=None):
     conn.execute("INSERT INTO audit_log (ts, user_id, action, details_json) VALUES (?, ?, ?, ?)",
                  (_now(), user_id, action, json.dumps(details or {}, sort_keys=True)))
+
+
+# ---- failures review / dataset --------------------------------------------------------------
+
+def count_pending_failures(conn):
+    return conn.execute("SELECT COUNT(*) FROM failures WHERE status = 'pending'").fetchone()[0]
+
+
+def pending_failures(conn, limit=200):
+    return conn.execute("SELECT * FROM failures WHERE status = 'pending' ORDER BY ts, id LIMIT ?",
+                        (limit,)).fetchall()
+
+
+def get_failure(conn, failure_id):
+    return conn.execute("SELECT * FROM failures WHERE id = ?", (failure_id,)).fetchone()
+
+
+def neighbour_failures(conn, failure):
+    """(previous_id, next_id) among pending failures, in queue order (ts, id)."""
+    prev = conn.execute("SELECT id FROM failures WHERE status = 'pending' AND (ts < ? OR (ts = ? AND id < ?))"
+                        " ORDER BY ts DESC, id DESC LIMIT 1", (failure["ts"], failure["ts"], failure["id"])).fetchone()
+    nxt = conn.execute("SELECT id FROM failures WHERE status = 'pending' AND (ts > ? OR (ts = ? AND id > ?))"
+                       " ORDER BY ts, id LIMIT 1", (failure["ts"], failure["ts"], failure["id"])).fetchone()
+    return (prev[0] if prev else None), (nxt[0] if nxt else None)
+
+
+def set_failure_status(conn, failure_id, status, user_id):
+    conn.execute("UPDATE failures SET status = ?, reviewed_by = ?, reviewed_at = ?, image_path = NULL,"
+                 " crop_path = NULL WHERE id = ?", (status, user_id, _now(), failure_id))
+
+
+def add_dataset_item(conn, crop_path, plate_text, country, failure_id, user_id):
+    cur = conn.execute("INSERT INTO dataset_items (crop_path, plate_text, country, failure_id, created_at, created_by)"
+                       " VALUES (?, ?, ?, ?, ?, ?)", (crop_path, plate_text, country, failure_id, _now(), user_id))
+    return cur.lastrowid
+
+
+# ---- test jobs ("Test image") -------------------------------------------------------------------
+
+def create_test_job(conn, image_path, user_id):
+    cur = conn.execute("INSERT INTO test_jobs (ts, user_id, image_path) VALUES (?, ?, ?)",
+                       (_now(), user_id, image_path))
+    return cur.lastrowid
+
+
+def get_test_job(conn, job_id):
+    return conn.execute("SELECT * FROM test_jobs WHERE id = ?", (job_id,)).fetchone()
+
+
+def pending_test_jobs(conn, limit=1):
+    return conn.execute("SELECT * FROM test_jobs WHERE status = 'pending' ORDER BY id LIMIT ?", (limit,)).fetchall()
+
+
+def finish_test_job(conn, job_id, status, result):
+    conn.execute("UPDATE test_jobs SET status = ?, result_json = ? WHERE id = ?",
+                 (status, json.dumps(result, sort_keys=True), job_id))
+
+
+def metrics_since(conn, minute_from):
+    return conn.execute("SELECT * FROM metrics WHERE minute >= ? ORDER BY minute", (minute_from,)).fetchall()

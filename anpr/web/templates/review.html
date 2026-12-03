@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ T.review_title }}{% endblock %}
+{% block content %}
+<div class="review-head">
+  <h1>{{ T.review_title }} <span class="muted">{{ t('review_position', pos=position, total=total) }}</span></h1>
+  <nav class="pager" aria-label="Review queue">
+    {% if prev_id %}<a class="btn small secondary" id="prev" href="{{ url_for('review_item', failure_id=prev_id) }}">{{ T.review_prev }}</a>{% endif %}
+    {% if next_id %}<a class="btn small secondary" id="next" href="{{ url_for('review_item', failure_id=next_id) }}">{{ T.review_next }}</a>{% endif %}
+  </nav>
+</div>
+
+<div class="review">
+  <section class="panel">
+    <h2>{{ T.review_photo }}</h2>
+    {% if row.image_path %}<img class="review-photo" src="{{ url_for('media', rel=row.image_path) }}" alt="{{ T.review_photo }}">{% endif %}
+    <dl class="facts">
+      <div><dt>{{ T.review_reason }}</dt><dd>{{ reason_text }}</dd></div>
+      <div><dt>{{ T.review_seen }}</dt><dd>{{ row.ts | dt }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>{{ T.review_crop }}</h2>
+    {% if row.crop_path %}
+      <img class="review-crop" src="{{ url_for('media', rel=row.crop_path) }}" alt="{{ T.review_crop }}">
+    {% else %}
+      <p class="flash warn">{{ T.review_no_crop }}</p>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('review_save', failure_id=row.id) }}" id="save-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="plate_text">{{ T.review_text }} <span class="hint">{{ T.review_text_hint }}</span></label>
+      <input id="plate_text" class="plate-input" name="plate_text" type="text" value="{{ guess }}" required maxlength="16"
+             autocomplete="off" autocapitalize="characters" spellcheck="false" {% if not row.crop_path %}disabled{% endif %} autofocus>
+      <label for="country">{{ T.plate_country }}</label>
+      <select id="country" name="country" {% if not row.crop_path %}disabled{% endif %}>
+        <option value="">{{ T.plate_country_none }}</option>
+        {% for iso, name in countries %}<option value="{{ iso }}" {% if row.guess_country == iso %}selected{% endif %}>{{ name }} ({{ iso }})</option>{% endfor %}
+      </select>
+      <div class="actions">
+        <button class="btn" type="submit" {% if not row.crop_path %}disabled{% endif %}>{{ T.review_save }}</button>
+        <button class="btn secondary" type="submit" form="discard-form">{{ T.review_discard }}</button>
+      </div>
+    </form>
+    <form method="post" action="{{ url_for('review_discard', failure_id=row.id) }}" id="discard-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    <p class="hint">{{ T.review_keys }}</p>
+
+    {% if reads %}
+    <h2 class="sub">{{ T.review_reads }}</h2>
+    <table class="compact">
+      <thead><tr><th>{{ T.col_plate }}</th><th>{{ T.col_conf }}</th><th>{{ T.col_country }}</th><th>{{ T.col_valid }}</th></tr></thead>
+      <tbody>
+      {% for r in reads %}
+        <tr><td class="mono-plate">{{ r.text }}</td><td class="num">{{ (r.conf * 100) | round | int }}%</td>
+          <td>{{ r.country }}</td><td>{{ T.yes if r.text_ok else T.no }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var f = document.getElementById("plate_text");
+  if (f) {
+    f.addEventListener("input", function () {
+      var v = f.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (v !== f.value) f.value = v;
+    });
+    if (!f.disabled) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  }
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "select" || tag === "textarea" || e.ctrlKey || e.metaKey || e.altKey) {
+      if (e.key === "Escape" && e.target.blur) e.target.blur();
+      return;
+    }
+    if (e.key === "d" || e.key === "D") { e.preventDefault(); document.getElementById("discard-form").submit(); }
+    else if (e.key === "ArrowLeft" && document.getElementById("prev")) { location.href = document.getElementById("prev").href; }
+    else if (e.key === "ArrowRight" && document.getElementById("next")) { location.href = document.getElementById("next").href; }
+    else if (e.key === "Enter" && f && !f.disabled) { e.preventDefault(); document.getElementById("save-form").submit(); }
+  });
+})();
+</script>
+{% endblock %}

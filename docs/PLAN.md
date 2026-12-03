@@ -10,7 +10,7 @@ Estado atualizado a cada etapa.
 | 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | feito (gravações: sessões 1 e 1_1080) |
 | 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | feito |
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | feito (instalado e testado com matrículas reais) |
-| 6 | Revisão, Testar imagem, Eventos, Estado do sistema | — |
+| 6 | Revisão, Testar imagem, Eventos, Estado do sistema | código feito; falta voltar a correr `sudo deploy/setup_jetson.sh` |
 | 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | — |
 | 8 | Dataset, notebook Colab, instalação de modelos | — |
 | 9 | `setup_jetson.sh`, `jetson_selftest.sh`, `INSTALL.md` | — |
@@ -142,3 +142,44 @@ exatamente assim na base de dados.
 - Ficam para a etapa 6: as páginas Eventos, Falhas, Testar imagem, Definições, Utilizadores e Sistema.
   Os papéis já existem na base de dados; para já, operador e administrador veem as mesmas páginas,
   como prevê a tabela do design.
+
+## Etapa 6: notas
+
+- **Eventos:** filtros por datas, matrícula (normalizada), resultado (1/0) e origem (câmara/teste),
+  paginação, miniaturas. Uma matrícula que não está na lista tem a ligação "Add to list".
+- **Revisão:** fila das falhas pendentes, com contador no menu.
+  - Mostra a imagem, o recorte, o motivo em linguagem simples e o que o sistema leu. O texto e o país
+    vêm preenchidos com o palpite.
+  - "Save to training data" copia o recorte para `dataset/images/<id>_<TEXTO>.jpg`, cria o registo em
+    `dataset_items` e apaga a imagem, o recorte e o JSON de `failed/`. "Discard" apaga tudo.
+  - Atalhos: Enter guarda. Esc sai da caixa de texto; depois D descarta e ← → navegam.
+  - As falhas sem recorte (`noplate`) só podem ser descartadas.
+- **Testar imagem:** a dashboard nunca corre os modelos.
+  - Grava a foto em `jobs/` e cria uma linha em `test_jobs`. O recognizer trata estes pedidos antes
+    das imagens da câmara, com uma só leitura e sem votação.
+  - Fica registado um evento `test`, sem mexer na cancela. A página Ao vivo só mostra eventos da câmara.
+  - A página mostra a caixa detetada sobre a foto, a decisão que seria tomada e todas as leituras.
+  - Se o recognizer não responder em 15 s, a página diz isso.
+  - As fotos de teste são apagadas ao fim de 1 hora.
+- **Estado do sistema:**
+  - serviços (sinal de vida) e indicadores de saúde;
+  - CPU por núcleo, GPU, RAM, swap, temperaturas, modo de energia (`nvpmodel -q`) e potência por
+    linha de alimentação (INA3221);
+  - tamanho de cada pasta face às quotas do design;
+  - backend, modelos e tempos médios e p95 da última hora;
+  - atualiza-se a cada 10 s sem recarregar a página.
+
+  O sensor de potência só é legível por root. O instalador acrescenta agora `/etc/tmpfiles.d/anpr.conf`
+  para o tornar legível.
+- O teste de ponta a ponta com os modelos reais passou a esperar pelo primeiro sinal de vida do
+  recognizer antes de escrever as imagens. Com o serviço instalado a partilhar a GPU, os modelos
+  demoravam mais de 15 s a carregar e as imagens já eram "velhas", por isso não decidiam (comportamento
+  correto, teste frágil). O teste também cobre agora um pedido de "Testar imagem" com os modelos reais.
+- O teste de integração com dois processos falhava na bateria completa com `ENOMEM` ao lançar a
+  captura. O pytest, depois de carregar os modelos reais noutros testes, tem muita memória virtual, e
+  com os serviços instalados a correr o Linux recusava duplicá-lo. Passou a lançar os dois processos
+  logo no início, com a captura à espera de um ficheiro-sinal. Isto não afeta o sistema real, onde cada
+  serviço é lançado pelo systemd.
+- **Pequena imprecisão conhecida:** uma passagem cujas imagens já são "velhas" quando chegam ao
+  recognizer fica registada como `no_consensus`, mesmo com todas as leituras iguais. Não decidir está
+  certo; o nome do motivo é que engana. Fica para rever na etapa 7.

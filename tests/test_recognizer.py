@@ -243,24 +243,87 @@ def test_settings_reload_changes_votes(env):
 # ---- real models, end to end ---------------------------------------------------------------
 
 def test_cli_end_to_end_with_real_models(tmp_path):
-    """Copies of the Czech sample in incoming/ -> python -m anpr.recognizer -> event + clean dirs."""
+    """python -m anpr.recognizer with the real models: Czech sample in incoming/ -> event + clean dirs,
+    and the same photo as a dashboard test job.
+
+    Frames are written only after the service's first heartbeat: model loading can take longer than
+    the 15 s after which images are too old to decide (e.g. when the installed service shares the GPU).
+    """
+    import time
     paths = Paths(str(tmp_path / "data"), str(tmp_path / "shm")).ensure()
     conn = db.connect(paths.db)
     repo.add_plate(conn, "5AU5341", "allowed", "CZ")
-    import time
-    now = time.time()
     src = os.path.join(ROOT, "tests", "assets", "cz_5AU5341_fastalpr.png")
     img = cv2.imread(src)
-    for i in range(4):
-        cv2.imwrite(os.path.join(paths.incoming, frame_name(now + i * 0.2, i + 1)), img)
     env = dict(os.environ, PYTHONPATH=ROOT)
     cmd = [sys.executable, "-m", "anpr.recognizer", "--data-dir", paths.data, "--shm-dir", paths.shm,
-           "--duration", "6"]
-    out = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=180)
-    log = out.stdout.decode()
-    assert out.returncode == 0, log
-    ev = repo.recent_events(conn)
+           "--duration", "180"]
+    proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        deadline = time.time() + 150
+        while "recognizer" not in repo.heartbeats(conn):
+            assert proc.poll() is None and time.time() < deadline, "recognizer did not start"
+            time.sleep(0.5)
+        now = time.time()
+        for i in range(4):
+            cv2.imwrite(os.path.join(paths.incoming, frame_name(now + i * 0.2, i + 1)), img)
+        shutil.copyfile(src, os.path.join(paths.jobs, "cz.png"))
+        job = repo.create_test_job(conn, "jobs/cz.png", None)
+        deadline = time.time() + 30
+        while not (repo.recent_events(conn, source="camera") and repo.get_test_job(conn, job)["status"] != "pending"):
+            assert time.time() < deadline, "no decision within 30 s"
+            time.sleep(0.3)
+        time.sleep(2.0)  # let the passage close and its images be removed
+    finally:
+        proc.terminate()
+        log = proc.communicate(timeout=60)[0].decode()
+    assert proc.returncode == 0, log
+    ev = repo.recent_events(conn, source="camera")
     assert len(ev) == 1, log
     assert ev[0]["plate_text"] == "5AU5341" and ev[0]["decision"] == 1 and ev[0]["country"] == "CZ"
     assert os.listdir(paths.incoming) == [] and os.listdir(paths.failed) == []
-    assert repo.get_gate(conn)["state"] in (0, 1)  # may still be open within 5 s
+    res = json.loads(repo.get_test_job(conn, job)["result_json"])
+    assert res["decision"] == 1 and res["reads"][res["best"]]["text"] == "5AU5341"
+    assert res["reads"][res["best"]]["box"] == [306, 187, 387, 210]
+
+
+# ---- test jobs (dashboard "Test image") ----------------------------------------------------
+
+def put_job(paths, conn, code):
+    img = np.full((60, 120, 3), 90, np.uint8)
+    img[..., 0] = code * 40
+    path = os.path.join(paths.jobs, "test_%d.jpg" % code)
+    cv2.imwrite(path, img, [cv2.IMWRITE_JPEG_QUALITY, 100])
+    return repo.create_test_job(conn, os.path.relpath(path, paths.data), None)
+
+
+def test_test_job_decides_without_touching_gate(env):
+    paths, conn = env
+    repo.add_plate(conn, "KOO990", "allowed", "LT")
+    rec, clock = make(env, {1: [("KOO990", 0.95, 0.9, "LT"), ("XX", 0.30, 0.5, "")], 2: [("KOO990", 0.40, 0.9, "LT")],
+                            3: []})
+    j1, j2, j3 = put_job(paths, conn, 1), put_job(paths, conn, 2), put_job(paths, conn, 3)
+    assert rec.poll_once() == 1 and rec.poll_once() == 1 and rec.poll_once() == 1
+    r1 = json.loads(repo.get_test_job(conn, j1)["result_json"])
+    assert r1["decision"] == 1 and r1["reason"] == "allowed" and r1["best"] == 0 and len(r1["reads"]) == 2
+    ev = repo.get_event(conn, r1["event_id"])
+    assert ev["source"] == "test" and ev["votes"] == 1 and ev["thumb_path"]
+    assert repo.get_gate(conn, clock.t)["state"] == 0          # the gate never opens for a test
+    r2 = json.loads(repo.get_test_job(conn, j2)["result_json"])
+    assert r2["decision"] is None and r2["reason"] == "low_confidence" and r2["event_id"] is None
+    r3 = json.loads(repo.get_test_job(conn, j3)["result_json"])
+    assert r3["reason"] == "noplate"
+    assert [r["source"] for r in repo.recent_events(conn, 10)] == ["test"]
+    assert repo.recent_events(conn, 10, source="camera") == []
+
+
+def test_test_job_unreadable_image_is_error(env):
+    paths, conn = env
+    rec, _clock = make(env, {})
+    path = os.path.join(paths.jobs, "bad.jpg")
+    with open(path, "wb") as fh:
+        fh.write(b"not an image")
+    jid = repo.create_test_job(conn, "jobs/bad.jpg", None)
+    rec.poll_once()
+    row = repo.get_test_job(conn, jid)
+    assert row["status"] == "error" and "unreadable" in row["result_json"]

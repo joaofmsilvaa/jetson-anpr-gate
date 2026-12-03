@@ -17,14 +17,14 @@ from anpr.common.paths import Paths
 from anpr.inference.regions import REGION_ISO
 from anpr.logic import plates as plate_rules
 from anpr.storage import db, repo
-from anpr.web import health
+from anpr.web import health, views_ops
 from anpr.web.strings import T, t
 
 GATE_REFUSAL_SHOW_S = 5.0     # red "not allowed" shown this long after a refusal
 LOGIN_MAX_FAILS, LOGIN_WINDOW_S, LOGIN_LOCK_S = 5, 300, 60
 MIN_PASSWORD = 8
 PAGE_SIZE = 50
-MEDIA_DIRS = ("events",)  # failed/ and dataset/ are added with the review pages
+MEDIA_DIRS = ("events", "failed", "jobs", "dataset")
 
 COUNTRIES = sorted(((iso, name) for name, iso in REGION_ISO.items() if iso), key=lambda x: x[1])
 
@@ -251,7 +251,7 @@ def create_app(paths=None, testing=False):
                 "decision": row["decision"], "reason": row["reason"], "source": row["source"],
                 "reason_text": t("reason_" + row["reason"]) if ("reason_" + row["reason"]) in T else row["reason"],
                 "thumb": url_for("media", rel=row["thumb_path"]) if row["thumb_path"] else None,
-                "in_list": row["plate_id"] is not None}
+                "latency_ms": row["latency_ms"], "in_list": row["plate_id"] is not None}
 
     def gate_view(conn, now, hlth):
         gate = repo.get_gate(conn, now)
@@ -273,7 +273,7 @@ def create_app(paths=None, testing=False):
         now = time.time()
         hlth = health.collect(conn, paths, settings(), now)
         return jsonify(now=now, gate=gate_view(conn, now, hlth), health=hlth,
-                       events=[event_dict(r) for r in repo.recent_events(conn, 10)],
+                       events=[event_dict(r) for r in repo.recent_events(conn, 10, source="camera")],
                        preview=os.path.exists(paths.preview))
 
     @app.route("/api/gate")
@@ -395,6 +395,14 @@ def create_app(paths=None, testing=False):
             flash(t("plate_deleted", plate=row["plate_text"]), "ok")
             return redirect(url_for("plates_list"))
         return render_template("plate_delete.html", row=row)
+
+    # ---- stage 6 pages (events, review, test image, system) ------------------------------------
+    class Helpers(object):
+        pass
+    hlp = Helpers()
+    hlp.paths, hlp.get_db, hlp.current_user, hlp.audit = paths, get_db, current_user, audit
+    hlp.login_required, hlp.settings, hlp.event_dict, hlp.fmt_time = login_required, settings, event_dict, fmt_time
+    views_ops.register(app, hlp)
 
     # ---- errors ----------------------------------------------------------------------------------
     @app.errorhandler(403)

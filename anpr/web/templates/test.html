@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ T.test_title }}{% endblock %}
+{% block content %}
+<div class="panel narrow">
+  <h1>{{ T.test_title }}</h1>
+  <p>{{ T.test_intro }}</p>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="image">{{ T.test_file }}</label>
+    <input id="image" name="image" type="file" accept="image/jpeg,image/png" required>
+    <div class="actions"><button class="btn" type="submit">{{ T.test_submit }}</button></div>
+  </form>
+</div>
+{% endblock %}

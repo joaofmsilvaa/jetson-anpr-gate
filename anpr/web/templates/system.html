@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% macro gb(b) %}{% if b >= 1073741824 %}{{ '%.2f' | format(b / 1073741824.0) }} GB{% elif b >= 1048576 %}{{ '%.0f' | format(b / 1048576.0) }} MB{% else %}{{ '%.0f' | format(b / 1024.0) }} kB{% endif %}{% endmacro %}
+{% macro ms(v) %}{% if v is not none %}{{ v | round | int }} ms{% else %}&ndash;{% endif %}{% endmacro %}
+{% block title %}{{ T.system_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.system_title }}</h1>
+<div id="system-body">
+<p class="muted">{{ t('system_updated', time=(now | dt('%H:%M:%S'))) }}</p>
+<div class="sysgrid">
+  <section class="panel">
+    <h2>{{ T.system_services }}</h2>
+    <table class="compact">
+      <thead><tr><th>{{ T.system_service }}</th><th>{{ T.system_state }}</th><th>{{ T.system_last_seen }}</th></tr></thead>
+      <tbody>
+      {% for s in services %}
+        <tr><td>anpr-{{ s.name }}</td>
+          <td><span class="tag {{ 'go' if s.ok else 'stop' }}">{{ T.system_running if s.ok else T.system_stopped }}</span></td>
+          <td class="num">{% if s.age is not none %}{{ t('system_seconds_ago', s=([s.age, 0] | max | round | int)) }}{% else %}{{ T.system_never }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <ul class="health">
+      {% for key, label in [('camera', T.health_camera), ('recognition', T.health_recognition), ('disk', T.health_disk), ('temp', T.health_temp)] %}
+      {% set hh = health[key] %}
+      <li class="{{ hh.level }}"><span class="lvl" aria-hidden="true">{{ {'ok': '✓', 'warn': '!', 'bad': '✕'}[hh.level] }}</span><span>{{ label }}</span><span>{{ hh.text }}<span class="detail">{{ hh.detail }}</span></span></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>{{ T.system_recognition }}</h2>
+    {% set rec = services[1].info %}
+    <dl class="facts">
+      <div><dt>{{ T.system_backend }}</dt><dd>{{ (rec.backends or ['?']) | join(' / ') }}</dd></div>
+      <div><dt>{{ T.system_models }}</dt><dd>{{ (rec.models or []) | join(', ') or '–' }}</dd></div>
+      <div><dt>{{ T.system_model_active }}</dt><dd>{{ models.active or '–' }}</dd></div>
+    </dl>
+    {% if lat.images %}
+    <table class="compact">
+      <thead><tr><th></th><th>{{ T.system_avg }}</th><th>{{ T.system_p95 }}</th></tr></thead>
+      <tbody>
+        <tr><td>{{ T.system_detect }}</td><td class="num">{{ ms(lat.det_avg) }}</td><td class="num">{{ ms(lat.det_p95) }}</td></tr>
+        <tr><td>{{ T.system_ocr }}</td><td class="num">{{ ms(lat.ocr_avg) }}</td><td class="num">{{ ms(lat.ocr_p95) }}</td></tr>
+        <tr><td>{{ T.system_total }}</td><td class="num">{{ ms(lat.total_avg) }}</td><td class="num">{{ ms(lat.total_p95) }}</td></tr>
+      </tbody>
+    </table>
+    {% else %}<p class="muted">{{ T.system_no_metrics }}</p>{% endif %}
+    <dl class="facts">
+      <div><dt>{{ T.system_images }}</dt><dd>{{ lat.images }}</dd></div>
+      <div><dt>{{ T.system_detections }}</dt><dd>{{ lat.detections }}</dd></div>
+      <div><dt>{{ T.system_decisions }}</dt><dd>{{ lat.decisions }}</dd></div>
+      <div><dt>{{ T.system_failures }}</dt><dd>{{ lat.failures }}</dd></div>
+      <div><dt>{{ T.system_dropped }}</dt><dd>{{ lat.dropped }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>{{ T.system_hardware }}</h2>
+    <dl class="facts">
+      <div><dt>{{ T.system_cpu }}</dt><dd>{% for c in cpu %}{{ c | int }}%{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>
+      <div><dt>{{ T.system_gpu }}</dt><dd>{{ ('%d%%' % gpu) if gpu is not none else '–' }}</dd></div>
+      <div><dt>{{ T.system_ram }}</dt><dd>{{ gb(mem.total - mem.available) }} / {{ gb(mem.total) }}</dd></div>
+      <div><dt>{{ T.system_swap }}</dt><dd>{{ gb(mem.swap_total - mem.swap_free) }} / {{ gb(mem.swap_total) }}</dd></div>
+      <div><dt>{{ T.system_power_mode }}</dt><dd>{{ power_mode or '–' }}</dd></div>
+      <div><dt>{{ T.system_power }}</dt><dd>
+        {% if power %}{% for name, mw in power %}{{ name }} {{ '%.2f' | format(mw / 1000.0) }} W{% if not loop.last %}<br>{% endif %}{% endfor %}
+        {% else %}<span class="muted">{{ T.system_power_na }}</span>{% endif %}</dd></div>
+    </dl>
+    <h2 class="sub">{{ T.system_temps }}</h2>
+    <ul class="temps">
+      {% for name, c in temps %}
+      <li class="{{ 'bad' if c >= temp_crit else ('warn' if c >= temp_warn else 'ok') }}">{{ name }} <strong>{{ c | round | int }} °C</strong></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>{{ T.system_storage }}</h2>
+    <table class="compact">
+      <thead><tr><th>{{ T.system_folder }}</th><th>{{ T.system_size }}</th><th>{{ T.system_files }}</th><th>{{ T.system_quota }}</th></tr></thead>
+      <tbody>
+      {% for f in storage.folders %}
+        {% set over = f.quota_gb and f.bytes > f.quota_gb * 1073741824 %}
+        <tr><td>{{ f.name }}/</td><td class="num">{{ gb(f.bytes) }}</td><td class="num">{{ f.files }}</td>
+          <td class="num">{% if f.quota_gb %}<span class="{{ 'tag stop' if over else '' }}">{{ f.quota_gb }} GB</span>{% else %}–{% endif %}</td></tr>
+      {% endfor %}
+        <tr><td><strong>{{ T.system_images_total }}</strong></td><td class="num"><strong>{{ gb(storage.images_total) }}</strong></td><td></td><td class="num">{{ storage.budget_gb }} GB</td></tr>
+      </tbody>
+    </table>
+    <dl class="facts"><div><dt>{{ T.system_free }}</dt><dd>{{ gb(storage.free) }} / {{ gb(storage.size) }}</dd></div></dl>
+  </section>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+/* refresh the figures every 10 s without reloading the page (keeps scroll position) */
+(function () {
+  setInterval(function () {
+    var x = new XMLHttpRequest();
+    x.open("GET", location.href, true);
+    x.onload = function () {
+      if (x.status !== 200) return;
+      var doc = new DOMParser().parseFromString(x.responseText, "text/html");
+      var fresh = doc.getElementById("system-body");
+      if (fresh) document.getElementById("system-body").innerHTML = fresh.innerHTML;
+    };
+    x.send();
+  }, 10000);
+})();
+</script>
+{% endblock %}

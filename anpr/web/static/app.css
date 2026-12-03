@@ -184,3 +184,57 @@ td.num { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---- stage 6: nav badge, filters, review, test image, system ------------------------------ */
+.badge { display: inline-block; min-width: 1.4em; padding: 0 .4em; margin-left: .2rem; border-radius: 1em;
+  background: #f2b233; color: #1c2733; font-weight: 700; font-size: .8rem; line-height: 1.4; text-align: center; }
+.nav a[aria-current="page"] .badge { background: var(--ink); color: #fff; }
+.small-link { font-size: .85rem; margin-left: .35rem; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; margin-bottom: 1rem; }
+.filters > div { flex: 1 1 9rem; }
+.filters label { margin-top: 0; }
+.filters .actions { flex: 0 0 auto; margin-top: 0; }
+input[type=date], input[type=file] { width: 100%; padding: .45rem .5rem; font: inherit; border: 1px solid #8b949e; border-radius: 4px; background: #fff; }
+.review-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .5rem 1rem; }
+.review-head .pager { margin: 0; }
+.review { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.25rem; align-items: start; }
+.review-photo { width: 100%; display: block; border-radius: 4px; background: #2b333c; }
+.review-crop { display: block; max-width: 100%; width: 22rem; image-rendering: auto; border: 1px solid var(--rule); border-radius: 3px; }
+.plate-input { font-family: var(--signal-font) !important; font-size: 1.5rem !important; letter-spacing: .08em; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem 1.25rem; margin: 1rem 0 0; }
+.facts dt { font-size: .85rem; color: var(--ink-soft); }
+.facts dd { margin: .1rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.facts dd .muted { font-weight: 400; }
+h2.sub { margin-top: 1.25rem; font-size: 1rem; }
+table.compact { font-size: .92rem; border: 1px solid #e1e5e8; }
+table.compact th, table.compact td { padding: .35rem .5rem; }
+.mono-plate { font: 600 1rem var(--signal-font); letter-spacing: .05em; white-space: nowrap; }
+tr.used td { background: #f1f6ff; }
+.test-figure { position: relative; }
+.test-figure img { width: 100%; display: block; border-radius: 4px; }
+.test-figure svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.test-figure .halo { fill: none; stroke: #111; stroke-width: 6; stroke-opacity: .75; }
+.test-figure .box { fill: none; stroke: #ffffff; stroke-width: 2; stroke-dasharray: 4 3; }
+.test-figure .box.best { stroke: #ffd400; stroke-width: 3; stroke-dasharray: none; }
+.test-wait { font-size: 1.1rem; }
+.test-wait::before { content: ""; display: inline-block; width: .9rem; height: .9rem; margin-right: .5rem; vertical-align: -1px;
+  border: 2px solid var(--rule); border-top-color: var(--ink); border-radius: 50%; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.verdict { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.verdict-digit { font: 700 3.2rem/1 var(--signal-font); width: 4.4rem; height: 4.4rem; display: grid; place-items: center;
+  border-radius: 50%; color: #fff; background: var(--idle); }
+.verdict.go .verdict-digit { background: var(--go); }
+.verdict.stop .verdict-digit { background: var(--stop); }
+.verdict-word { font: 600 1.5rem/1.1 var(--signal-font); margin: 0; }
+.verdict.go .verdict-word { color: var(--go); }
+.verdict.stop .verdict-word { color: var(--stop); }
+.sysgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1.25rem; align-items: start; }
+.sysgrid .health { margin-top: 1rem; }
+.temps { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+.temps li.warn strong { color: var(--warn); }
+.temps li.bad strong { color: var(--stop); }
+@media (max-width: 860px) {
+  .review { grid-template-columns: 1fr; }
+  .sysgrid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .test-wait::before { animation: none; } }

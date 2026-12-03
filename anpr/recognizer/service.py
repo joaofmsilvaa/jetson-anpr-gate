@@ -8,6 +8,8 @@ Applies the actions of logic.passage.PassageTracker:
   Fail   -> move the best image to failed/FAIL_<reason>_<AAAAMMDD-HHMMSS>_<guess>.jpg with
             the crop and a JSON next to it, and record a `failures` row
 Any error leaves the gate at 0.
+Also runs the dashboard's test jobs (test_jobs table, images in jobs/): one image, no voting,
+recorded as a `test` event; the gate is never touched.
 """
 import json
 import logging
@@ -273,6 +275,57 @@ class Recognizer(object):
         log.info("failure %s archived as %s", f.reason, os.path.basename(dest))
         return fid
 
+    # ---- test jobs (dashboard "Test image") ----------------------------------------------
+    def process_jobs(self, limit=1):
+        """Run pending test jobs. One image, no voting; never touches the gate."""
+        rows = repo.pending_test_jobs(self.conn, limit)
+        for row in rows:
+            try:
+                status, result = self.run_test_job(row)
+            except Exception as exc:
+                log.exception("test job %s failed", row["id"])
+                status, result = "error", {"error": "%s: %s" % (type(exc).__name__, exc)}
+            repo.finish_test_job(self.conn, row["id"], status, result)
+        return len(rows)
+
+    def run_test_job(self, row):
+        img = cv2.imread(os.path.join(self.paths.data, row["image_path"]), cv2.IMREAD_COLOR)
+        if img is None:
+            return "error", {"error": "unreadable image"}
+        reads = build_reads(self.reader.read(img))
+        timings = dict(getattr(self.reader, "last_timings", {}))
+        min_conf = self.settings["recognition.min_ocr_conf"]
+        good = [r for r in reads if r.text_ok and r.conf >= min_conf]
+        result = {"width": img.shape[1], "height": img.shape[0], "timings": timings,
+                  "reads": [r.as_dict() for r in reads], "min_conf": min_conf,
+                  "votes_k": self.settings["recognition.votes_k"], "best": None,
+                  "decision": None, "reason": None, "event_id": None}
+        if not good:
+            result["reason"] = ("noplate" if not reads else
+                                "invalid_text" if not any(r.text_ok for r in reads) else "low_confidence")
+            return "done", result
+        best = max(good, key=lambda r: r.score)
+        result["best"] = reads.index(best)
+        row_p = repo.lookup_plate(self.conn, best.text)
+        if row_p is None:
+            decision, reason, plate_id = 0, "unknown", None
+        elif row_p["status"] == "allowed":
+            decision, reason, plate_id = 1, "allowed", row_p["id"]
+        else:
+            decision, reason, plate_id = 0, "blocked", row_p["id"]
+        det_model, ocr_model = getattr(self.reader, "model_names", ("", ""))
+        now = self.clock()
+        event_id = repo.insert_event(
+            self.conn, ts=now, source="test", plate_text=best.text, country=best.country,
+            country_prob=best.country_prob, ocr_conf=best.conf, votes=1, decision=decision, reason=reason,
+            plate_id=plate_id, latency_ms=timings.get("total_ms"), detector_model=det_model, ocr_model=ocr_model)
+        thumb = self._save_event_crop(event_id, now, best.crop)
+        if thumb:
+            repo.set_event_thumb(self.conn, event_id, thumb)
+        result.update(decision=decision, reason=reason, event_id=event_id)
+        log.info("test job %d: %s -> %d (%s)", row["id"], best.text, decision, reason)
+        return "done", result
+
     # ---- loop -----------------------------------------------------------------------------
     def _capture_dropped(self):
         st = atomic.read_json(self.paths.capture_status)
@@ -312,7 +365,7 @@ class Recognizer(object):
 
     def poll_once(self, max_files=10):
         """Process up to max_files pending images; returns how many were processed."""
-        n = 0
+        n = self.process_jobs()  # a person is waiting for these: before the camera backlog
         for path in self.pending_files()[:max_files]:
             try:
                 self.process_file(path)

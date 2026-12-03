@@ -16,7 +16,11 @@
     <ul class="nav">
       {% set ep = request.endpoint or '' %}
       <li><a href="{{ url_for('live') }}" {% if ep == 'live' %}aria-current="page"{% endif %}>{{ T.nav_live }}</a></li>
+      <li><a href="{{ url_for('events') }}" {% if ep == 'events' %}aria-current="page"{% endif %}>{{ T.nav_events }}</a></li>
       <li><a href="{{ url_for('plates_list') }}" {% if ep.startswith('plate') %}aria-current="page"{% endif %}>{{ T.nav_plates }}</a></li>
+      <li><a href="{{ url_for('review') }}" {% if ep.startswith('review') %}aria-current="page"{% endif %}>{{ T.nav_review }}{% if review_count %} <span class="badge" aria-label="{{ t('nav_review_count', n=review_count) }}">{{ review_count }}</span>{% endif %}</a></li>
+      <li><a href="{{ url_for('test_image') }}" {% if ep.startswith('test') %}aria-current="page"{% endif %}>{{ T.nav_test }}</a></li>
+      <li><a href="{{ url_for('system') }}" {% if ep == 'system' %}aria-current="page"{% endif %}>{{ T.nav_system }}</a></li>
     </ul>
   </nav>
   <div class="who">

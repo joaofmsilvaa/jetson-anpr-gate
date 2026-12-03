@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ T.test_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.test_title }}</h1>
+<div class="review">
+  <section class="panel">
+    <div class="test-figure" id="figure">
+      {% if job.image %}<img id="photo" src="{{ job.image }}" alt="{{ T.review_photo }}">
+      <svg id="boxes" aria-hidden="true"></svg>{% else %}<p class="muted">{{ T.test_image_gone }}</p>{% endif %}
+    </div>
+  </section>
+  <section class="panel" aria-live="polite">
+    <div id="pending"><p class="test-wait">{{ T.test_waiting }}</p></div>
+    <p class="flash error" id="stale" hidden>{{ T.test_stale }}</p>
+    <p class="flash error" id="error" hidden></p>
+    <div id="result" hidden>
+      <div class="verdict" id="verdict"><span class="verdict-digit" id="v-digit"></span>
+        <div><p class="verdict-word" id="v-word"></p><p class="gate-sub" id="v-sub"></p></div></div>
+      <div class="tablewrap"><table class="compact" id="reads-table">
+        <thead><tr><th>{{ T.col_plate }}</th><th>{{ T.col_country }}</th><th>{{ T.col_conf }}</th><th>{{ T.col_detection }}</th><th>{{ T.col_valid }}</th></tr></thead>
+        <tbody id="reads"></tbody>
+      </table></div>
+      <p class="hint" id="note"></p>
+    </div>
+    <div class="actions"><a class="btn secondary" href="{{ url_for('test_image') }}">{{ T.test_again }}</a></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+window.ANPR_TEST = {
+  api: "{{ url_for('api_test', job_id=job.id) }}",
+  newPlate: "{{ url_for('plate_new') }}",
+  t: {{ {'open': T.test_would_open, 'refuse': T.test_would_refuse, 'none': T.test_no_decision,
+         'one': T.test_one_image, 'time': T.test_time, 'event': T.test_event, 'error': T.test_error,
+         'yes': T.yes, 'no': T.no, 'used': T.test_used, 'add': T.live_add_plate} | tojson }}
+};
+</script>
+<script src="{{ url_for('static', filename='test.js') }}"></script>
+{% endblock %}

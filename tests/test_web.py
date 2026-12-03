@@ -208,3 +208,141 @@ def test_create_user_cli(tmp_path):
 def test_healthz_needs_no_login(env):
     r = env[0].test_client().get("/healthz")
     assert r.status_code == 200 and r.data == b"ok"
+
+
+# ---- stage 6 pages ----------------------------------------------------------------------------
+
+def add_failure(paths, conn, guess="KO0990", crop=True, ts=None):
+    import cv2
+    import numpy as np
+    ts = ts or time.time()
+    stem = os.path.join(paths.failed, "FAIL_low_confidence_x_%s_%d" % (guess, int(ts * 1000) % 100000))
+    cv2.imwrite(stem + ".jpg", np.zeros((40, 80, 3), np.uint8))
+    with open(stem + ".json", "w") as fh:
+        fh.write("{}")
+    crop_rel = None
+    if crop:
+        cv2.imwrite(stem + "_crop.jpg", np.zeros((20, 60, 3), np.uint8))
+        crop_rel = os.path.relpath(stem + "_crop.jpg", paths.data)
+    meta = {"reads": [{"text": guess, "conf": 0.5, "country": "LT", "text_ok": True}]}
+    fid = repo.insert_failure(conn, ts, "low_confidence", os.path.relpath(stem + ".jpg", paths.data), crop_rel,
+                              meta, guess, "LT")
+    return fid, stem
+
+
+def test_review_save_moves_crop_to_dataset(client, env):
+    _app, paths, conn = env
+    f1, stem1 = add_failure(paths, conn, ts=time.time() - 10)
+    f2, _ = add_failure(paths, conn, guess="ABC123")
+    assert b'class="badge"' in client.get("/live").data
+    r = client.get("/review")
+    assert r.headers["Location"].endswith("/review/%d" % f1)
+    html = client.get("/review/%d" % f1).get_data(as_text=True)
+    assert 'value="KO0990"' in html and "1 of 2" in html
+    token = csrf(client, "/review/%d" % f1)
+    r = client.post("/review/%d/save" % f1, data={"plate_text": "koo 990", "country": "LT", "csrf_token": token})
+    assert r.headers["Location"].endswith("/review/%d" % f2)  # goes to the next one
+    item = conn.execute("SELECT * FROM dataset_items").fetchone()
+    assert item["plate_text"] == "KOO990" and item["country"] == "LT" and item["failure_id"] == f1
+    assert os.path.exists(os.path.join(paths.data, item["crop_path"]))
+    assert not any(os.path.exists(stem1 + s) for s in (".jpg", "_crop.jpg", ".json"))
+    assert repo.get_failure(conn, f1)["status"] == "labeled"
+    # a second save of the same failure is refused politely
+    r = client.post("/review/%d/save" % f1, data={"plate_text": "KOO990", "csrf_token": token})
+    assert r.headers["Location"].endswith("/review")
+
+
+def test_review_discard_and_invalid_text(client, env):
+    _app, paths, conn = env
+    fid, stem = add_failure(paths, conn)
+    token = csrf(client, "/review/%d" % fid)
+    r = client.post("/review/%d/save" % fid, data={"plate_text": "!", "csrf_token": token})
+    assert r.headers["Location"].endswith("/review/%d" % fid) and repo.get_failure(conn, fid)["status"] == "pending"
+    r = client.post("/review/%d/discard" % fid, data={"csrf_token": token})
+    assert r.headers["Location"].endswith("/review")
+    assert repo.get_failure(conn, fid)["status"] == "discarded" and not os.path.exists(stem + ".jpg")
+    assert b"Nothing to review" in client.get("/review", follow_redirects=True).data
+    actions = [r_["action"] for r_ in conn.execute("SELECT action FROM audit_log")]
+    assert "failure_discarded" in actions
+
+
+def test_review_without_crop_cannot_be_saved(client, env):
+    _app, paths, conn = env
+    fid, _ = add_failure(paths, conn, crop=False)
+    assert b"cannot become training data" in client.get("/review/%d" % fid).data
+    token = csrf(client, "/review/%d" % fid)
+    client.post("/review/%d/save" % fid, data={"plate_text": "KOO990", "csrf_token": token})
+    assert repo.get_failure(conn, fid)["status"] == "pending"
+
+
+def test_events_filters(client, env):
+    conn = env[2]
+    day = time.mktime(time.strptime("2026-11-20", "%Y-%m-%d"))
+    repo.insert_event(conn, ts=day + 3600, source="camera", plate_text="KOO990", decision=1, reason="allowed")
+    repo.insert_event(conn, ts=day + 7200, source="test", plate_text="MES424", decision=0, reason="unknown")
+    repo.insert_event(conn, ts=day + 86400 * 2, source="camera", plate_text="GGR144", decision=0, reason="blocked")
+    html = client.get("/events").get_data(as_text=True)
+    assert "3 event(s)" in html
+    assert "2 event(s)" in client.get("/events?decision=0").get_data(as_text=True)
+    html = client.get("/events?from=2026-11-20&to=2026-11-20").get_data(as_text=True)
+    assert "KOO990" in html and "MES424" in html and "GGR144" not in html
+    html = client.get("/events?source=test").get_data(as_text=True)
+    assert "MES424" in html and "KOO990" not in html
+    assert "KOO990" in client.get("/events?plate=koo-99").get_data(as_text=True)
+    assert "No events match" in client.get("/events?plate=ZZZ").get_data(as_text=True)
+
+
+def test_test_image_upload_creates_job(client, env):
+    import io
+    import cv2
+    import numpy as np
+    _app, paths, conn = env
+    ok, buf = cv2.imencode(".png", np.zeros((20, 20, 3), np.uint8))
+    token = csrf(client, "/test")
+    r = client.post("/test", data={"csrf_token": token, "image": (io.BytesIO(buf.tobytes()), "car.png")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 302
+    job = conn.execute("SELECT * FROM test_jobs").fetchone()
+    assert job["status"] == "pending" and job["image_path"].startswith("jobs/") and job["image_path"].endswith(".png")
+    assert os.path.exists(os.path.join(paths.data, job["image_path"]))
+    d = client.get("/api/test/%d" % job["id"]).get_json()
+    assert d["status"] == "pending" and d["image"]
+    assert client.get(d["image"]).status_code == 200
+    repo.finish_test_job(conn, job["id"], "done", {"reads": [], "reason": "noplate", "decision": None, "best": None,
+                                                    "width": 20, "height": 20, "votes_k": 3})
+    d = client.get("/api/test/%d" % job["id"]).get_json()
+    assert d["status"] == "done" and d["reason_text"] == "Movement without any plate found."
+    assert b"test.js" in client.get("/test/%d" % job["id"]).data
+    # not an image
+    r = client.post("/test", data={"csrf_token": token, "image": (io.BytesIO(b"hello"), "x.jpg")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 400 and conn.execute("SELECT COUNT(*) FROM test_jobs").fetchone()[0] == 1
+
+
+def test_test_job_stale_when_recognizer_down(client, env):
+    conn = env[2]
+    jid = repo.create_test_job(conn, "jobs/none.jpg", None)
+    conn.execute("UPDATE test_jobs SET ts = ? WHERE id = ?", (time.time() - 60, jid))
+    assert client.get("/api/test/%d" % jid).get_json()["stale"] is True
+
+
+def test_system_page(client, env):
+    conn = env[2]
+    now = time.time()
+    repo.heartbeat(conn, "recognizer", {"backends": ["tensorrt", "tensorrt"], "models": ["d.onnx", "o.onnx"]})
+    repo.put_metrics(conn, int(now // 60) * 60 - 60, {"images": 10, "detections": 4, "det_ms_avg": 40.0,
+                                                       "det_ms_p95": 55.0, "total_ms_avg": 70.0, "total_ms_p95": 90.0})
+    html = client.get("/system").get_data(as_text=True)
+    assert "System status" in html and "anpr-recognizer" in html and "tensorrt / tensorrt" in html
+    assert "40 ms" in html and "55 ms" in html
+
+
+def test_latency_summary_weights_by_images():
+    from anpr.web.sysinfo import latency_summary
+    rows = [{"images": 1, "detections": 1, "decisions": 0, "failures": 0, "dropped": 0, "det_ms_avg": 100.0,
+             "det_ms_p95": 100.0, "ocr_ms_avg": None, "ocr_ms_p95": None, "total_ms_avg": 100.0, "total_ms_p95": 100.0},
+            {"images": 3, "detections": 0, "decisions": 1, "failures": 0, "dropped": 2, "det_ms_avg": 40.0,
+             "det_ms_p95": 50.0, "ocr_ms_avg": None, "ocr_ms_p95": None, "total_ms_avg": 40.0, "total_ms_p95": 50.0}]
+    s = latency_summary(rows)
+    assert s["images"] == 4 and s["dropped"] == 2 and s["det_avg"] == 55.0 and s["det_p95"] == 100.0
+    assert s["ocr_avg"] is None

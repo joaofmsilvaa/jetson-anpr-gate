@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_macros.html" import plate with context %}
+{% block title %}{{ T.events_title }}{% endblock %}
+{% block content %}
+<h1>{{ T.events_title }}</h1>
+<form class="filters panel" method="get">
+  <div><label for="from">{{ T.events_from }}</label><input id="from" name="from" type="date" value="{{ f['from'] }}"></div>
+  <div><label for="to">{{ T.events_to }}</label><input id="to" name="to" type="date" value="{{ f.to }}"></div>
+  <div><label for="plate">{{ T.events_plate }}</label><input id="plate" name="plate" type="search" value="{{ f.plate }}" autocomplete="off" spellcheck="false"></div>
+  <div><label for="decision">{{ T.events_result }}</label>
+    <select id="decision" name="decision">
+      <option value="">{{ T.events_all }}</option>
+      <option value="1" {% if f.decision == '1' %}selected{% endif %}>{{ T.events_opened }}</option>
+      <option value="0" {% if f.decision == '0' %}selected{% endif %}>{{ T.events_refused }}</option>
+    </select></div>
+  <div><label for="source">{{ T.events_source }}</label>
+    <select id="source" name="source">
+      <option value="">{{ T.events_all }}</option>
+      <option value="camera" {% if f.source == 'camera' %}selected{% endif %}>{{ T.events_camera }}</option>
+      <option value="test" {% if f.source == 'test' %}selected{% endif %}>{{ T.events_test }}</option>
+    </select></div>
+  <div class="actions"><button class="btn" type="submit">{{ T.events_filter }}</button>
+    {% if args %}<a class="btn secondary" href="{{ url_for('events') }}">{{ T.events_clear }}</a>{% endif %}</div>
+</form>
+
+<p class="muted" aria-live="polite">{{ t('events_count', n=total) }}</p>
+{% if rows %}
+<div class="tablewrap">
+  <table>
+    <thead><tr><th>{{ T.col_time }}</th><th>{{ T.col_plate }}</th><th>{{ T.col_result }}</th><th>{{ T.col_signal }}</th>
+      <th class="hide-sm">{{ T.col_source }}</th><th class="hide-sm">{{ T.col_conf }}</th><th class="hide-sm">{{ T.col_reads }}</th>
+      <th class="hide-sm">{{ T.col_delay }}</th><th>{{ T.col_photo }}</th></tr></thead>
+    <tbody>
+    {% for e in rows %}
+      <tr>
+        <td class="num">{{ e.date }} {{ e.time }}</td>
+        <td>{{ plate(e.plate, e.country) }}{% if not e.in_list and e.plate %} <a class="small-link" href="{{ url_for('plate_new', plate=e.plate, country=e.country) }}">{{ T.live_add_plate }}<span class="skip"> {{ e.plate }}</span></a>{% endif %}</td>
+        <td><span class="tag {{ 'go' if e.decision == 1 else 'stop' }}">{{ e.reason_text }}</span></td>
+        <td class="signal-digit">{{ e.decision }}</td>
+        <td class="hide-sm">{{ T.events_test if e.source == 'test' else T.events_camera }}</td>
+        <td class="hide-sm num">{% if e.confidence is not none %}{{ (e.confidence * 100) | round | int }}%{% endif %}</td>
+        <td class="hide-sm num">{{ e.votes if e.votes is not none else '' }}</td>
+        <td class="hide-sm num">{% if e.latency_ms is not none %}{{ (e.latency_ms / 1000) | round(1) }} s{% endif %}</td>
+        <td>{% if e.thumb %}<img class="thumb" src="{{ e.thumb }}" alt="{{ e.plate }}" loading="lazy">{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a class="btn small secondary" href="{{ url_for('events', page=page-1, **args) }}">{{ T.prev_page }}</a>{% endif %}
+  <span>{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn small secondary" href="{{ url_for('events', page=page+1, **args) }}">{{ T.next_page }}</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="panel">{{ T.events_empty if args else T.events_none_yet }}</p>
+{% endif %}
+{% endblock %}
