@@ -12,8 +12,8 @@ Estado atualizado a cada etapa.
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | feito (instalado e testado com matrículas reais) |
 | 6 | Revisão, Testar imagem, Eventos, Estado do sistema | feito (instalado) |
 | 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | feito (instalado) |
-| 8 | Dataset, notebook Colab, instalação de modelos | código feito; falta instalar e correr o notebook uma vez no Colab |
-| 9 | `setup_jetson.sh`, `jetson_selftest.sh`, `INSTALL.md` | — |
+| 8 | Dataset, notebook Colab, instalação de modelos | instalado; falta correr o notebook uma vez no Colab |
+| 9 | `setup_jetson.sh`, `jetson_selftest.sh`, `INSTALL.md` | código feito; falta instalar e correr o autoteste no Nano |
 
 ## Estrutura do pacote
 
@@ -271,3 +271,38 @@ exatamente assim na base de dados.
   voltar a instalar o código desfazia um modelo afinado.
 - `tools/onnx_wire.py` passou para `anpr/common/onnx_wire.py`. Em `tools/` ficou um wrapper com os
   mesmos comandos.
+
+## Etapa 9: notas
+
+- **`tools/jetson_selftest.sh`** corre `python -m anpr.selftest` como `anpr` sobre o sistema
+  instalado e a funcionar:
+  1. versões;
+  2. serviços;
+  3. as verificações de saúde da página System;
+  4. versão de modelos ativa e recognizer em TensorRT;
+  5. ponta a ponta: as fotos entram como pedidos de teste no recognizer em funcionamento, por isso
+     passam pelo TensorRT real e a cancela não é tocada;
+  6. as mesmas fotos lidas no próprio processo com ONNX Runtime em CPU, comparando textos e caixas;
+  7. potência à entrada (INA3221) em repouso e a ler, e tempo de leitura, em MAXN e 5W. O modo
+     original é sempre reposto.
+
+  Os eventos de teste e as fotos copiadas são apagados no fim. O relatório JSON fica em
+  `/var/lib/anpr/selftest/` e há uma entrada na auditoria.
+- **Critérios:**
+  - FAIL se faltar uma biblioteca, a plataforma não for L4T R32.7 com TensorRT 8.2, um serviço
+    estiver parado, a câmara ou o reconhecimento estiverem parados, ou a foto de referência não der
+    `5AU5341`;
+  - WARN se menos de 70 % das fotos gravadas forem lidas, se TensorRT e CPU discordarem numa leitura
+    confiante ou as caixas se sobrepuserem menos de 0,85, ou se o p95 de leitura passar 500 ms.
+  - Diferenças só em leituras de baixa confiança (que são rejeitadas) não contam: são o efeito
+    normal do FP16.
+- **Ensaio aqui**, com um recognizer de desenvolvimento e sem câmara: 19 fotos da sessão 1
+  (3 por matrícula, do meio de cada gravação) e 13 lidas sozinhas. As falhas são KOO990 sem deteção
+  e MES424 com baixa confiança. TensorRT 106 ms contra CPU 917 ms por foto; mesmo texto em 16/19,
+  e as 3 diferenças são leituras de baixa confiança. MAXN: 3,7 W em repouso, 4,3 W a ler, 84 ms de
+  mediana e 120 ms de p95. O modo 5W só pode ser medido no sistema instalado, por causa da regra
+  sudoers.
+- O instalador sugere o autoteste no fim. O `INSTALL.md` passou a ter as secções do autoteste e de
+  resolução de problemas.
+- A página Dataset tem um botão para descarregar o notebook, para não ser preciso copiar ficheiros
+  do Nano.

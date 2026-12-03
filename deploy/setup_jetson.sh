@@ -138,3 +138,4 @@ fi
 ips=$(hostname -I 2>/dev/null || true)
 printf '\nDone. Dashboard: http://192.168.55.1:8080 (micro-USB) or http://<IP>:8080 (network: %s)\n' "$ips"
 echo "Logs: journalctl -u anpr-recognizer -f"
+echo "Check everything (about 1 minute): $APP/tools/jetson_selftest.sh"
