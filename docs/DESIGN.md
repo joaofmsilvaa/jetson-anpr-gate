@@ -185,7 +185,7 @@ disco") e permite a divisão de trabalho "de baixo" (captura) e "de cima" (recon
 ## 7. Componentes
 
 ### 7.1 Captura (`anpr-capture`)
-- Abre a webcam por V4L2 em MJPEG, 1280×720 a 30 fps por defeito (configurável). Quem constrói escolhe
+- Abre a webcam por V4L2 em MJPEG, 1920×1080 a 30 fps por defeito (era 1280×720; mudou depois das gravações reais; configurável). Quem constrói escolhe
   entre pipeline GStreamer (com descodificação JPEG por hardware, se funcionar) e OpenCV V4L2, com
   recurso automático ao segundo.
 - Fontes alternativas para testes e demonstração sem câmara: ficheiro de vídeo e pasta de imagens

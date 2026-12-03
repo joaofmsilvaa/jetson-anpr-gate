@@ -207,7 +207,8 @@ input[type=date], input[type=file] { width: 100%; padding: .45rem .5rem; font: i
 .facts dd .muted { font-weight: 400; }
 h2.sub { margin-top: 1.25rem; font-size: 1rem; }
 table.compact { font-size: .92rem; border: 1px solid #e1e5e8; }
-table.compact th, table.compact td { padding: .35rem .5rem; }
+table.compact th, table.compact td { padding: .35rem .4rem; }
+table.compact th { font-size: .8rem; }  /* long headers must not push a narrow table into scrolling */
 .mono-plate { font: 600 1rem var(--signal-font); letter-spacing: .05em; white-space: nowrap; }
 tr.used td { background: #f1f6ff; }
 .test-figure { position: relative; }
