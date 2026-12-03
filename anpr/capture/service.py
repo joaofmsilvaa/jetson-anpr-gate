@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 RETRY_S = 2.0
 STATUS_EVERY_S = 1.0
 SETTINGS_EVERY_S = 5.0
+HEARTBEAT_EVERY_S = 5.0
 CAMERA_KEYS = ("camera.device", "camera.width", "camera.height", "camera.fps", "camera.controls")
 
 
@@ -53,12 +54,14 @@ class Scheduler(object):
 
 class CaptureService(object):
     def __init__(self, paths, settings_store, source_spec="camera", pace=True, notifier=None,
-                 free_fn=None):
+                 free_fn=None, heartbeat_fn=None):
         self.paths = paths
         self.store = settings_store
         self.source_spec = source_spec
         self.pace = pace
         self.notifier = notifier or Notifier()
+        self.heartbeat_fn = heartbeat_fn  # called with the status dict every HEARTBEAT_EVERY_S
+        self._last_heartbeat = 0.0
         self.settings_version, self.settings = self.store.snapshot()
         self.source = None
         self.motion = motion_mod.MotionDetector()
@@ -181,6 +184,12 @@ class CaptureService(object):
         except (IOError, OSError) as exc:
             log.warning("status write failed: %s", exc)
         self.notifier.status("%s, %s fps, saved %d" % (st["state"], st["fps_in"], st["saved"]))
+        if self.heartbeat_fn is not None and (force or now - self._last_heartbeat >= HEARTBEAT_EVERY_S):
+            self._last_heartbeat = now
+            try:
+                self.heartbeat_fn(st)
+            except Exception as exc:  # database busy/locked must not stop capture
+                log.warning("heartbeat failed: %s", exc)
 
     # ---- main loop ------------------------------------------------------------------
     def _housekeeping(self):

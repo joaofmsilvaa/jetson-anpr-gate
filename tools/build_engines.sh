@@ -2,7 +2,8 @@
 # Build TensorRT FP16 engines from the prepared ONNX models, on this Jetson.
 # Engines depend on the device and TensorRT version: always build them here, never copy.
 #
-# Usage: tools/build_engines.sh [models_dir] [engines_dir]
+# Usage: [FORCE=1] [DET_SIZES="512 384"] tools/build_engines.sh [models_dir] [engines_dir]
+#   FORCE=1 rebuilds even when engines look up to date (e.g. after a system/driver update).
 #   defaults: models/prepared  models/engines
 # Takes ~10 min for the detector and ~3 min for the OCR on a Nano. Do not run other
 # heavy jobs at the same time (4 GB shared between CPU and GPU).
@@ -15,7 +16,7 @@ mkdir -p "$ENGINES"
 
 build() {  # onnx engine [extra trtexec args...]
     local onnx=$1 engine=$2; shift 2
-    if [ -s "$engine" ] && [ "$engine" -nt "$onnx" ]; then
+    if [ -z "${FORCE:-}" ] && [ -s "$engine" ] && [ "$engine" -nt "$onnx" ]; then
         echo "up to date: $engine"; return 0
     fi
     echo "building $engine ..."

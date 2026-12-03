@@ -45,9 +45,10 @@ def crop_box(img, det, margin=0.0):
 
 
 class PlateReader(object):
-    def __init__(self, detector, ocr, crop_margin=0.0, max_plates=3, warnings=()):
+    def __init__(self, detector, ocr, crop_margin=0.0, max_plates=3, warnings=(), model_names=("", "")):
         self.detector = detector
         self.ocr = ocr
+        self.model_names = tuple(model_names)  # (detector, ocr) file names, recorded with events
         self.crop_margin = float(crop_margin)
         self.max_plates = int(max_plates)
         self.warnings = list(w for w in warnings if w)
@@ -60,7 +61,8 @@ class PlateReader(object):
         ocr_be, w2 = make_backend(ocr_onnx, ocr_engine, prefer)
         return cls(PlateDetector(det_be, det_size, det_threshold),
                    PlateOcr(ocr_be, PlateConfig(ocr_config)),
-                   crop_margin, max_plates, (w1, w2))
+                   crop_margin, max_plates, (w1, w2),
+                   (os.path.basename(det_onnx), os.path.basename(ocr_onnx)))
 
     @classmethod
     def from_models_dir(cls, models_dir, engines_dir=None, **kw):

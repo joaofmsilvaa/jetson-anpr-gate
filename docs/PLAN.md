@@ -8,7 +8,7 @@ Estado atualizado a cada etapa.
 | 1 | Ambiente verificado, modelos descarregados, JetPack 4.6.6 | feito |
 | 2 | Inferência: TensorRT + CPU, `tools/read_image.py` | feito; ponto de controlo OK (KOO990 LT, conf 1,00, foto de telemóvel) |
 | 3 | Captura + movimento + `incoming/`; `tools/record_samples.py`; pedir gravações | feito (gravações: sessões 1 e 1_1080) |
-| 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | — |
+| 4 | Recognizer: passagens, votação, decisão, ciclo de vida das imagens, SQLite | feito |
 | 5 | Dashboard mínima (login, Ao vivo, Matrículas) + systemd → demonstração completa | — |
 | 6 | Revisão, Testar imagem, Eventos, Estado do sistema | — |
 | 7 | Definições, Utilizadores, Auditoria, housekeeper, modo de energia | — |
@@ -88,3 +88,28 @@ exatamente assim na base de dados.
 - Estado/heartbeat: `/dev/shm/anpr/capture.json` (a base de dados entra na etapa 4).
 - O fundo por média móvel prolonga o "movimento" ~1–2 s depois de a cena parar (o fundo esquece o
   objeto), além dos 2 s de `motion.hold_s`; aceitável (só grava mais umas imagens).
+
+### Etapa 4
+- `python -m anpr.recognizer`; unit em `deploy/systemd/anpr-recognizer.service`.
+- `anpr/logic/passage.py`: máquina de estados pura (passagens, votação, arrefecimento, falhas) que devolve
+  ações (`Delete`, `Decide`, `Fail`); o serviço só as executa. Testada sem I/O (`tests/test_logic.py`).
+- Base de dados: esquema completo da secção 7.5 (+ `settings_version`), migrações por `PRAGMA user_version`,
+  WAL, `busy_timeout` 5 s. Um teste procura no código SQL que o SQLite 3.22 não suporta.
+- Decisões tomadas na implementação (alteram/precisam o design):
+  - **Segunda decisão na mesma passagem** (troca de foto sem pausa) exige também ≥ 60% das leituras válidas
+    dos últimos 2 s, contando com o texto já decidido. Sem isto, as leituras erradas ocasionais do texto já
+    decidido (F→E na FM5463, ~16%) chegavam a K=3 e geravam uma segunda decisão. Troca de foto decide ~1,2 s
+    depois.
+  - **Recusa fecha a cancela**: uma decisão 0 (desconhecida/bloqueada) põe o sinal a 0 mesmo que estivesse a
+    1 por uma decisão anterior (na dúvida, 0).
+  - A cancela guarda `until`; quem lê considera 0 depois desse instante, mesmo que o recognizer tenha morrido.
+  - O recognizer move cada imagem de `incoming/` para `work/` antes de a processar (processada uma só vez; a
+    melhor imagem da passagem espera aí por uma possível falha). `work/` é limpo no arranque.
+  - Uma passagem só fecha "por tempo" quando não há imagens à espera: com atraso no processamento, as
+    lacunas são avaliadas pelas horas de captura (senão o atraso partia as passagens).
+  - Latência registada no evento = decisão − hora de captura do início da passagem.
+  - A correção lituana **não** corrige `MPD495` (D é letra, válida nas posições 1–3); a votação é que protege.
+- Captura: definições da tabela `settings` (recarregadas a cada 5 s) e heartbeat na tabela `heartbeats`.
+- Limitação conhecida: em repouso a captura grava 0,5 fps (uma imagem a cada 2 s), mais do que a lacuna de
+  1,5 s da passagem; um carro parado sem movimento nunca junta 3 leituras na mesma passagem. Não afeta a
+  demonstração (mostrar o telemóvel gera movimento → 5 fps). A rever se for preciso apanhar carros parados.

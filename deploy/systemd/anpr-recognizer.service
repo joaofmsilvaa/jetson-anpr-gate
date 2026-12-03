@@ -1,0 +1,25 @@
+[Unit]
+Description=ANPR recognizer (incoming/ -> plates -> decision 0/1)
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=anpr
+Group=anpr
+Environment=ANPR_DATA_DIR=/var/lib/anpr
+Environment=ANPR_SHM_DIR=/dev/shm/anpr
+Environment=ANPR_MODELS_DIR=/var/lib/anpr/models/current
+Environment=ANPR_ENGINES_DIR=/var/lib/anpr/models/current
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=/opt/anpr/app
+ExecStart=/opt/anpr/venv/bin/python -m anpr.recognizer
+Restart=always
+RestartSec=2
+# model loading (TensorRT engines) takes ~10 s before READY=1
+TimeoutStartSec=120
+WatchdogSec=30
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

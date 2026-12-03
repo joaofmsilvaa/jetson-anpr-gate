@@ -17,6 +17,7 @@ class Paths(object):
         self.db = j(self.data, "anpr.db")
         self.incoming = j(self.data, "incoming")
         self.jobs = j(self.data, "jobs")
+        self.work = j(self.data, "work")  # images taken from incoming/ by the recognizer
         self.failed = j(self.data, "failed")
         self.events = j(self.data, "events")
         self.dataset = j(self.data, "dataset")
@@ -27,7 +28,7 @@ class Paths(object):
         self.gate_state = j(self.shm, "gate.json")
 
     def ensure(self):
-        for d in (self.data, self.shm, self.incoming, self.jobs, self.failed, self.events,
+        for d in (self.data, self.shm, self.incoming, self.jobs, self.work, self.failed, self.events,
                   self.dataset_images, self.models):
             if not os.path.isdir(d):
                 os.makedirs(d)

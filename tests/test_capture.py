@@ -219,3 +219,6 @@ def test_capture_cli_with_folder_source(tmp_path):
     assert img is not None and img.shape[2] == 3
     st = json.loads((shm / "capture.json").read_text())
     assert st["state"] == "stopped" and st["saved"] == len(files)
+    from anpr.storage import db, repo
+    hb = repo.heartbeats(db.connect(str(data / "anpr.db")))
+    assert hb["capture"]["info"]["state"] == "stopped"

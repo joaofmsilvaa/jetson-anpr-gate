@@ -27,6 +27,20 @@ SPEC = [
     ("capture.max_incoming", 50, int, "Stop saving when this many images wait to be processed."),
     ("capture.preview_fps", 2.0, float, "Preview images per second for the dashboard (kept in RAM)."),
     ("disk.min_free_gb", 2.0, float, "Stop saving images when the card has less free space than this."),
+    # recognition (docs/DESIGN.md 7.3; values tuned on recordings, see docs/PLAN.md)
+    ("recognition.det_threshold", 0.4, float, "Minimum detector score for a plate box (0-1)."),
+    ("recognition.crop_margin", 0.08, float, "Extra border around the plate box before reading it (0.08 = 8%)."),
+    ("recognition.max_plates", 3, int, "Plates read per image at most."),
+    ("recognition.min_ocr_conf", 0.60, float,
+     "A read counts as a vote only if every character is at least this sure (0-1)."),
+    ("recognition.votes_k", 3, int, "Equal reads needed before deciding."),
+    ("recognition.consensus", 0.60, float, "Share of the reads the winning text must have (0.6 = 60%)."),
+    ("recognition.passage_gap_s", 1.5, float, "Seconds without a plate that end a passage."),
+    ("recognition.passage_max_s", 15.0, float, "Longest passage in seconds."),
+    ("recognition.cooldown_s", 10.0, float, "The same plate is not decided again within this many seconds."),
+    ("recognition.noplate_enabled", False, bool,
+     "Keep one image per minute when there is movement but no plate is found (to find detector misses)."),
+    ("gate.open_seconds", 5.0, float, "How long the gate signal stays at 1 after an allowed plate."),
 ]
 
 DEFAULTS = dict((k, d) for k, d, _, _ in SPEC)
@@ -41,6 +55,14 @@ def coerce(key, value):
         if not isinstance(value, dict):
             raise TypeError("%s must be an object" % key)
         return dict(value)
+    if t is bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)) and value in (0, 1):
+            return bool(value)
+        if isinstance(value, str) and value.strip().lower() in ("true", "false", "1", "0", "on", "off"):
+            return value.strip().lower() in ("true", "1", "on")
+        raise ValueError("%s must be true or false" % key)
     if t is int and isinstance(value, float) and not value.is_integer():
         raise ValueError("%s must be an integer" % key)
     return t(value)
